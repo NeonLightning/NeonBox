@@ -155,6 +155,8 @@ void pickWallpaper(QObject *owner, J opts, QSize size, S previous, std::function
 L installedStyles();
 QMap<S, S> palettes();
 L gtkThemes();
+void initApplicationThemes(J &c);
+void saveApplicationThemes(J &c, S gtk, J qt);
 S gtkName(J c);
 J qtPrefs(J c);
 void appearance(J c);

@@ -341,6 +341,7 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         m->popup(QCursor::pos());
     }
+    QCheckBox *perStyleApps = new QCheckBox("Remember application themes per NeonBox theme");
     QPushButton *deleteStyle = nullptr;
     void removeStyle() {
         S path = val(themes);
@@ -356,22 +357,31 @@ class Settings : public QWidget, public ApplicationFolders {
         for (auto k : gtkThemes())
             gtk->addItem(k, k);
         fillPalettes(colors);
-        if (c["followFluxbox"].toBool())
-            select(colors, "fluxbox");
+        QSignalBlocker blockMode(perStyleApps);
+        perStyleApps->setChecked(c["perStyleApps"].toBool());
         auto styles = installedStyles();
         if (!styles.contains(path))
             styles << path;
         for (const auto &k : styles)
             styleChoice(themes, k);
         select(themes, path);
-        showStyle();
+        showStyle(true);
     }
     void showThemeValue(QSpinBox *box, S label, S value) {
         const S text = label + " · " + value;
         box->setSpecialValueText(text);
         box->setToolTip(text + "\nSet to 0 to follow the theme.");
     }
-    void showStyle() {
+    void showApplicationThemes() {
+        auto config = c;
+        config["style"] = val(themes);
+        config["perStyleApps"] = perStyleApps->isChecked();
+        select(gtk, gtkName(config));
+        auto pref = qtPrefs(config);
+        select(qt, pref["style"].toString("Fusion"));
+        select(colors, pref["colors"].toString("gtk"));
+    }
+    void showStyle(bool reloadApps = false) {
         S path = val(themes);
         if (path.isEmpty())
             return;
@@ -382,11 +392,8 @@ class Settings : public QWidget, public ApplicationFolders {
                 : "Only inactive personal Fluxbox and NeonBox Openbox styles can be deleted");
         auto cfg = c;
         cfg["style"] = path;
-        cfg["followFluxbox"] = val(colors) == "fluxbox";
-        select(gtk, gtkName(cfg));
-        auto pref = qtPrefs(cfg);
-        select(qt, pref["style"].toString("Fusion"));
-        select(colors, pref["colors"].toString("gtk"));
+        if (reloadApps || perStyleApps->isChecked())
+            showApplicationThemes();
         Theme t(path, cfg);
         showThemeValue(heightBox, "Theme height", S::number(t.num("toolbar.height", 24, 70)) + " px");
         mode->setItemText(0, "Use theme height · " +
@@ -677,13 +684,11 @@ class Settings : public QWidget, public ApplicationFolders {
         if (!shortcuts.commit())
             return;
         c["style"] = path;
-        setMap(c, "gtkMap", path, val(gtk));
-        c["followFluxbox"] = val(colors) == "fluxbox";
-        auto prefs = c["qtMap"].toObject()[path].toObject();
+        c["perStyleApps"] = perStyleApps->isChecked();
+        auto prefs = qtPrefs(c);
         prefs["style"] = val(qt);
-        if (val(colors) != "fluxbox")
-            prefs["colors"] = val(colors);
-        setMap(c, "qtMap", path, prefs);
+        prefs["colors"] = val(colors);
+        saveApplicationThemes(c, val(gtk), prefs);
         Theme t(path, c);
         auto overrides = c["opacity"].toObject()[path].toObject();
         for (auto k : alphaKeys())
@@ -1185,8 +1190,10 @@ class Settings : public QWidget, public ApplicationFolders {
         action(0, 4, "Edit GTK…", [this] { openEditor(this, {"gtk", val(gtk)}); });
         action(1, 2, "Install Qt style or palette…", [this] { installTheme(this, "Qt"); });
         action(2, 2, "Edit Qt colors…", [this] { openEditor(this, {"qt", val(colors), val(themes)}); });
-        p->addWidget(
-            new QLabel("Choose Follow Fluxbox to match Qt colors whenever you switch desktop styles."));
+        p->addWidget(perStyleApps);
+        perStyleApps->setToolTip("When off, all desktop styles share the same GTK theme, Qt style and Qt colors. "
+                                 "Saved per-theme choices are kept.");
+        connect(perStyleApps, &QCheckBox::toggled, this, [this] { showApplicationThemes(); });
         connect(themes, &QComboBox::currentIndexChanged, this, [this] { showStyle(); });
         p = page(themePages, "Opacity");
         auto opacityPage = p->parentWidget();
@@ -1655,6 +1662,24 @@ void settingsCheck() {
         qFatal("Lost toolbar display options");
     if (!s.autoHide->isChecked())
         qFatal("Toolbar lost auto-hide on selection change");
+    if (s.perStyleApps->isChecked())
+        qFatal("Application themes must default to global");
+    if (s.themes->count() > 1) {
+        s.themes->setCurrentIndex(1);
+        const S originalGtk = val(s.gtk);
+        const S alternate = originalGtk == "Adwaita" ? "Adwaita-dark" : "Adwaita";
+        setMap(s.c, "gtkMap", s.themes->itemData(0).toString(), alternate);
+        select(s.colors, "fluxbox");
+        s.themes->setCurrentIndex(0);
+        if (val(s.gtk) != originalGtk || val(s.colors) != "fluxbox")
+            qFatal("Style selection replaced global application settings");
+        s.perStyleApps->setChecked(true);
+        if (val(s.gtk) != alternate)
+            qFatal("Saved application theme did not return");
+        s.perStyleApps->setChecked(false);
+        if (val(s.gtk) != originalGtk)
+            qFatal("Global application theme did not return");
+    }
     select(s.colors, "fluxbox");
     s.themes->setCurrentIndex(0);
     s.windowActions.load({"close", "separator", "monitor", "workspace", "lhalf"});

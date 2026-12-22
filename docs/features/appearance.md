@@ -4,6 +4,14 @@
 
 Open **Control Center → Appearance**. Use **GTK Theme Editor** for GTK widgets and **Qt Theme Editor** for Qt palettes. In **Themes**, choose the application theme and apply it. Compare a newly opened Settings window and an external program. A changed window frame alone confirms only the desktop style.
 
+## Shared or per-theme settings
+
+Open **Themes → Style and applications**. By default, switching NeonBox themes keeps the GTK theme, Qt style and Qt color selection. On upgrade, the active theme’s application settings become the shared defaults. Existing per-theme choices remain saved.
+
+Enable **Remember application themes per NeonBox theme** to restore the selected theme’s choices. Themes without saved choices start with the shared defaults. Choose the application settings and apply before switching themes. Turn the option off and apply to return to your shared settings. The GTK and Qt editors use the same option when applying changes.
+
+**Follow GTK** and **Follow Fluxbox** keep following the selected source. Choose a specific Qt palette to keep its colors fixed. Applying a complete theme bundle also applies its included application settings.
+
 For Qt, change the palette when the colors are wrong and the widget style when the shapes or spacing are wrong. An application that supplies its own palette can look different.
 
 Set **Themes → Qt colors → Follow Fluxbox** to derive a palette from the selected style. Some external apps require a restart. Kvantum support requires qt6-style-kvantum. GTK previews load the requested GTK library in a separate helper process. Follow GTK samples GTK 3. External GTK controls require libgtk-3-0t64 or libgtk-4-1 as appropriate.

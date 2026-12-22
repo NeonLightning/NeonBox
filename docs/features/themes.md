@@ -15,7 +15,7 @@ Choose the installation action to make the variant available in the style list. 
 
 ## Export and removal
 
-- **Bundle → Export with GTK and Qt** saves unsaved desktop style edits, images, opacity, title bar order and the selected style’s associated GTK and Qt settings. **Export ZIP** saves just the desktop style. Import a trusted ZIP using **Bundle → Install bundle** and choose an unused name. Check **Apply after install** first to apply the bundle and its title bar order immediately. GTK 3/4 resources, custom Qt palettes and Kvantum themes travel with a bundle. Install fonts, built-in GTK themes and Qt style engines on the destination. Third-party themes with external dependencies may still need those files.
+- **Bundle → Export with GTK and Qt** saves unsaved desktop style edits, images, opacity, title bar order and the effective GTK and Qt settings for the selected style. **Export ZIP** saves just the desktop style. Import a trusted ZIP using **Bundle → Install bundle** and choose an unused name. Check **Apply after install** first to apply the bundle and its title bar order immediately. GTK 3/4 resources, custom Qt palettes and Kvantum themes travel with a bundle. Install fonts, built-in GTK themes and Qt style engines on the destination. Third-party themes with external dependencies may still need those files.
 
 - **Delete** in Themes and Theme Maker moves an inactive personal desktop style to the Trash after confirmation. Apply a different style first to remove the current one. System styles, bundled themes and arbitrary external files are protected.
 

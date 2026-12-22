@@ -1550,17 +1550,15 @@ headerbar { background-image:none; background-color:$header; color:$headerText; 
         }
         S key = maker ? dest : gtk || kde ? title : "qt6ct/" + title;
         auto c = cfg();
-        S style = currentStyle(c);
         if (activate->isChecked()) {
             if (maker)
                 c["style"] = key;
             else if (gtk)
-                setMap(c, "gtkMap", style, key);
+                saveApplicationThemes(c, key, qtPrefs(c));
             else {
                 auto prefs = qtPrefs(c);
                 prefs["colors"] = key;
-                c["followFluxbox"] = false;
-                setMap(c, "qtMap", style, prefs);
+                saveApplicationThemes(c, gtkName(c), prefs);
             }
             apply(c, profiles());
         }
@@ -1625,7 +1623,7 @@ headerbar { background-image:none; background-color:$header; color:$headerText; 
             if (!style.isEmpty())
                 c["style"] = style;
             if (gtk)
-                setMap(c, "gtkMap", currentStyle(c), key);
+                saveApplicationThemes(c, key, qtPrefs(c));
             palette = key.isEmpty() ? QApplication::style()->standardPalette() : scheme(gtk ? "gtk" : key, c);
             meta =
                 gtk ? QJsonDocument::fromJson(readFile(gtkDir(key) + "/neonbox-editor.json")).object() : J();

@@ -43,9 +43,29 @@ void editorChecks() {
           "graphical rule round trip");
     rules.undo();
     check(rules.toPlainText() == sample, "rule edit undo");
+    {
+        J legacy{{"style", "first"}, {"gtkMap", J{{"first", "Breeze-Dark"}, {"other", "Adwaita"}}},
+                 {"qtMap", J{{"first", J{{"style", "Windows"}, {"colors", "gtk"}}}}}};
+        initApplicationThemes(legacy);
+        legacy["style"] = "other";
+        check(gtkName(legacy) == "Breeze-Dark" && qtPrefs(legacy)["style"] == "Windows",
+              "active legacy choices become global before switching");
+        legacy["perStyleApps"] = true;
+        check(gtkName(legacy) == "Adwaita", "legacy association kept");
+        saveApplicationThemes(legacy, "Adwaita", J{{"style", "Fusion"}, {"colors", "fluxbox"}});
+        legacy["style"] = "unmapped";
+        check(gtkName(legacy) == "Breeze-Dark" && qtPrefs(legacy)["colors"] == "gtk",
+              "unmapped styles inherit globals");
+        legacy["style"] = "other";
+        check(qtPrefs(legacy)["colors"] == "fluxbox", "per-style follow mode restored");
+        legacy["perStyleApps"] = false;
+        check(qtPrefs(legacy)["style"] == "Windows" && qtPrefs(legacy)["colors"] == "gtk",
+              "per-style edits preserve globals");
+        qInfo() << "Application theme migration and independent scopes passed";
+    }
     auto c = cfg();
     c["style"] = assetRoot() + "/styles/Signal Green";
-    c["followFluxbox"] = true;
+    saveApplicationThemes(c, gtkName(c), J{{"colors", "fluxbox"}});
     save("settings.json", c);
     for (auto kind : words("maker qt gtk")) {
         S name = "NeonBox Test " + kind;

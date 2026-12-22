@@ -51,6 +51,7 @@ J cfg() {
         if (path.startsWith(old) && QFile::exists(assetRoot() + "/styles/" + path.mid(old.size())))
             c["style"] = assetRoot() + "/styles/" + path.mid(old.size());
     }
+    initApplicationThemes(c);
     return c;
 }
 A profiles() {

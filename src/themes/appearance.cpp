@@ -19,15 +19,47 @@ L gtkThemes() {
     names.sort();
     return names;
 }
+void initApplicationThemes(J &c) {
+    // Capture the old active association before any caller switches desktop styles.
+    if (c.contains("globalGtk") && c.contains("globalQt"))
+        return;
+    const S style = currentStyle(c);
+    if (!c.contains("globalGtk"))
+        c["globalGtk"] = c["gtkMap"].toObject().value(style).toString(
+            style.contains("Dark Girl Flux") ? "Dark Girl GTK" : "Adwaita");
+    if (!c.contains("globalQt")) {
+        J prefs = c["qtMap"].toObject().value(style).toObject();
+        if (c["followFluxbox"].toBool())
+            prefs["colors"] = "fluxbox";
+        c["globalQt"] = prefs;
+    }
+}
 S gtkName(J c) {
-    return c["gtkMap"].toObject()[currentStyle(c)].toString(
-        currentStyle(c).contains("Dark Girl Flux") ? "Dark Girl GTK" : "Adwaita");
+    initApplicationThemes(c);
+    S fallback = c["globalGtk"].toString();
+    return c["perStyleApps"].toBool() ? c["gtkMap"].toObject().value(currentStyle(c)).toString(fallback)
+                                      : fallback;
 }
 J qtPrefs(J c) {
-    J result = c["qtMap"].toObject()[currentStyle(c)].toObject();
-    if (c["followFluxbox"].toBool())
-        result["colors"] = "fluxbox";
-    return result;
+    initApplicationThemes(c);
+    J prefs = c["globalQt"].toObject();
+    if (c["perStyleApps"].toBool()) {
+        const J overrides = c["qtMap"].toObject().value(currentStyle(c)).toObject();
+        for (auto it = overrides.begin(); it != overrides.end(); ++it)
+            prefs[it.key()] = it.value();
+    }
+    return prefs;
+}
+void saveApplicationThemes(J &c, S gtk, J qt) {
+    initApplicationThemes(c);
+    if (c["perStyleApps"].toBool()) {
+        setMap(c, "gtkMap", currentStyle(c), gtk);
+        setMap(c, "qtMap", currentStyle(c), qt);
+    } else {
+        c["globalGtk"] = gtk;
+        c["globalQt"] = qt;
+    }
+    c["followFluxbox"] = qt["colors"] == "fluxbox";
 }
 static const QPalette::ColorGroup groups[] = {QPalette::Active, QPalette::Inactive, QPalette::Disabled};
 static const L names = words("active inactive disabled");

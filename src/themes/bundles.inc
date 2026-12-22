@@ -97,7 +97,7 @@ static S readBundle(S archive, S title, bool activate) {
         c["style"] = key;
         c["mode"] = "theme";
         c["layout"] = meta["layout"];
-        c["followFluxbox"] = colors == "fluxbox";
+        saveApplicationThemes(c, gtk, J{{"style", style}, {"colors", colors}});
     }
     if (!writeFile(root() + "settings.json", QJsonDocument(c).toJson()))
         throw S("Could not save theme associations.");
