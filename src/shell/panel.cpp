@@ -17,13 +17,13 @@ class Surface : public QWidget {
     }
     S outputName() const { return target ? target->name() : S(); }
     void showLayer(bool bg, bool top = false, int left = 0, int right = 0, bool overlay = false,
-                   bool vertical = false) {
+                   bool vertical = false, bool below = false) {
         create();
         windowHandle()->setScreen(target);
         auto l = Layer::get(windowHandle());
         l->setScope(bg ? "neonbox-background" : "neonbox-toolbar");
         l->setScreenConfiguration(Layer::ScreenFromQWindow);
-        l->setLayer(bg ? Layer::LayerBackground : Layer::LayerTop);
+        l->setLayer(bg ? Layer::LayerBackground : below ? Layer::LayerBottom : Layer::LayerTop);
         l->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
         auto edge = vertical ? (top ? Layer::AnchorLeft : Layer::AnchorRight)
                              : (top ? Layer::AnchorTop : Layer::AnchorBottom);
@@ -854,6 +854,8 @@ class Bar : public Surface {
                 row->addWidget(tray(this, &theme, alpha));
             if (part == "load" || part == "memory" || part == "uptime") {
                 auto indicator = tile("toolbar.clock", "", [this] { open("toolbar"); });
+                indicator->right = [this] { open("toolbar"); };
+                indicator->setToolTip("Configure widgets and panel size");
                 auto timer = new QTimer(indicator);
                 auto poll = [=] {
                     if (part == "load")
@@ -912,7 +914,9 @@ class Bar : public Surface {
             });
             hideDelay.start();
         }
-        showLayer(false, top, left, space - left, autoHide, vertical);
+        const bool below = !autoHide && profile["windowMode"] == "below";
+        const bool overlay = autoHide || below || profile["windowMode"] == "above";
+        showLayer(false, top, left, space - left, overlay, vertical, below);
         if (autoHide)
             windowHandle()->installEventFilter(this);
     }

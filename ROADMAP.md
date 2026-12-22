@@ -2,6 +2,8 @@
 
 ## CachyOS session fixes after v0.1.0
 
+Local Arch revision 6 exposes Slit controls and lets each fixed panel reserve space, overlay windows or sit behind them.
+
 Local Arch revision 5 sizes horizontal and vertical trays from visible icons, including applications that register after login.
 
 Local Arch revision 4 reveals Quicklinks on pin, previews snaps immediately and shares a divider between opposite tiles.

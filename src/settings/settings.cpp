@@ -21,6 +21,23 @@ class Settings : public QWidget, public ApplicationFolders {
     A profilesList = profiles(), savedPanels = profilesList;
     int idx = -1;
     QList<QWidget *> barControls;
+    QTabWidget *toolbarPages = new QTabWidget;
+    QComboBox *windowMode = combo({"reserve", "above", "below"});
+    QLabel *slitHint = new QLabel;
+    QPushButton *addSlit = nullptr;
+    bool isSlit() const {
+        if (idx < 0 || idx >= profilesList.size())
+            return false;
+        auto b = profilesList.at(idx).toObject();
+        return b["kind"] == "slit" || (!b.contains("kind") && b["name"] == "Slit");
+    }
+    void showSlitLocation() {
+        if (!isSlit())
+            return;
+        slitHint->setText("Slit · " + screen->currentText() + " · " + edge->currentText() +
+                          " edge · " + align->currentText() +
+                          ". Choose widgets below, then click Apply changes.");
+    }
     Shortcuts shortcuts;
     QComboBox *taskFilter = combo(words("any visible minimized")),
               *taskAlign = combo(words("fill start center end")),
@@ -132,6 +149,9 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         b["enabled"] = enabled->isChecked();
         b["autoHide"] = autoHide->isChecked();
+        b["windowMode"] = val(windowMode);
+        if (isSlit())
+            b["kind"] = "slit";
         b["taskArrows"] = arrows->isChecked();
         b["workspaceArrows"] = workspaceArrows->isChecked();
         b["width"] = widthBox->value();
@@ -170,6 +190,11 @@ class Settings : public QWidget, public ApplicationFolders {
         if (i < 0 || i >= profilesList.size())
             return;
         idx = i;
+        const bool slit = isSlit();
+        toolbarPages->setTabText(0, slit ? "Slit" : "Layout");
+        slitHint->setVisible(slit);
+        if (slit)
+            toolbarPages->setCurrentIndex(0);
         auto b = profilesList.at(i).toObject();
         S output = b["output"].toString();
         int match = output.isEmpty() ? screen->findData(b["screen"].toInt())
@@ -177,6 +202,8 @@ class Settings : public QWidget, public ApplicationFolders {
         screen->setCurrentIndex(qMax(0, match));
         enabled->setChecked(b["enabled"].toBool(true));
         autoHide->setChecked(b["autoHide"].toBool());
+        select(windowMode, b["windowMode"].toString("reserve"));
+        windowMode->setEnabled(!autoHide->isChecked());
         arrows->setChecked(b["taskArrows"].toBool(true));
         workspaceArrows->setChecked(b["workspaceArrows"].toBool(true));
         select(unit, b["unit"].toString("%"));
@@ -197,6 +224,7 @@ class Settings : public QWidget, public ApplicationFolders {
         select(taskAlign, b["taskAlign"].toString());
         taskSize->setValue(b["taskSize"].toInt(150));
         allDesktops->setChecked(b["allDesktops"].toBool());
+        showSlitLocation();
         order.load(list(b["order"], parts()));
         task.load(list(b["taskMenu"], ::actions()));
         pins->clear();
@@ -654,7 +682,7 @@ class Settings : public QWidget, public ApplicationFolders {
             profilesList.append(b);
             rebuildBars(profilesList.size() - 1);
         });
-        push(r, "Add Slit", [this] {
+        addSlit = push(r, "Add Slit", [this] {
             store();
             profilesList.append(J{{"screen", screen->currentData().toInt()},
                                   {"output", screen->currentData(Qt::UserRole + 1).toString()},
@@ -664,6 +692,9 @@ class Settings : public QWidget, public ApplicationFolders {
                                   {"edge", "right"},
                                   {"height", 30},
                                   {"name", "Slit"},
+                                  {"kind", "slit"},
+                                  {"align", "center"},
+                                  {"clockFormat", "HH:mm:ss"},
                                   {"order", A::fromStringList(words("load memory uptime clock"))}});
             rebuildBars(profilesList.size() - 1);
         });
@@ -689,7 +720,6 @@ class Settings : public QWidget, public ApplicationFolders {
             profilesList.removeAt(idx);
             rebuildBars(qMin(idx, int(profilesList.size()) - 1));
         });
-        auto toolbarPages = new QTabWidget;
         barControls << toolbarPages << enabled << autoHide;
         connect(screen, &QComboBox::activated, this, [this](int row) {
             if (idx < 0 || idx >= profilesList.size())
@@ -701,6 +731,11 @@ class Settings : public QWidget, public ApplicationFolders {
         });
         p->addWidget(toolbarPages, 1);
         p = page(toolbarPages, "Layout");
+        slitHint->setWordWrap(true);
+        slitHint->hide();
+        p->addWidget(slitHint);
+        for (auto box : {screen, edge, align})
+            connect(box, &QComboBox::currentIndexChanged, this, [this] { showSlitLocation(); });
         auto refreshMonitors = [this] {
             QSignalBlocker barBlock(screen), wallBlock(wallScreen);
             auto selected = screen->currentData(Qt::UserRole + 1).toString();
@@ -762,9 +797,11 @@ class Settings : public QWidget, public ApplicationFolders {
         h->addWidget(unit);
         auto length = new QLabel;
         f->addRow(length, h);
+        auto thickness = new QLabel;
         auto orientation = [=] {
             bool side = val(edge) == "left" || val(edge) == "right";
             length->setText(side ? "Length" : "Width");
+            thickness->setText(side ? "Thickness and opacity" : "Height and opacity");
             align->setItemText(0, side ? "Top" : "Left");
             align->setItemText(2, side ? "Bottom" : "Right");
         };
@@ -773,7 +810,15 @@ class Settings : public QWidget, public ApplicationFolders {
         h = new QHBoxLayout;
         h->addWidget(heightBox);
         h->addWidget(opacity);
-        f->addRow("Height and opacity", h);
+        f->addRow(thickness, h);
+        windowMode->setItemText(0, "Reserve space · maximized windows stop at the edge");
+        windowMode->setItemText(1, "Stay above maximized windows");
+        windowMode->setItemText(2, "Allow windows to cover this panel");
+        f->addRow("Window behavior", windowMode);
+        connect(autoHide, &QCheckBox::toggled, this, [this](bool on) {
+            windowMode->setDisabled(on);
+            windowMode->setToolTip(on ? "Auto-hide always reveals above windows. Turn it off to choose a layer." : S());
+        });
         scope->setItemText(0, "This screen");
         scope->setItemText(1, "All screens");
         f->addRow("Show tasks from", scope);
@@ -1491,6 +1536,21 @@ void settingsCheck() {
     quick.store();
     if (quick.idx != -1 || quick.bars->count())
         qFatal("Removing the last toolbar failed");
+    quick.addSlit->click();
+    if (!quick.isSlit() || quick.toolbarPages->currentIndex() != 0 || quick.slitHint->isHidden() ||
+        val(quick.edge) != "right" || quick.widthBox->value() != 65 || quick.heightBox->value() != 30 ||
+        quick.order.get() != A{"load", "memory", "uptime", "clock"})
+        qFatal("Slit controls or defaults missing");
+    select(quick.windowMode, "below");
+    quick.order.load({"memory", "clock"});
+    quick.widthBox->setValue(55);
+    quick.heightBox->setValue(42);
+    quick.store();
+    quick.load(0);
+    if (val(quick.windowMode) != "below" || quick.widthBox->value() != 55 ||
+        quick.heightBox->value() != 42 || quick.order.get() != A{"memory", "clock"})
+        qFatal("Slit settings did not round-trip");
+    qInfo() << "Slit size, widgets and window behavior passed";
     S active = currentStyle(cfg()), copy = active + " copy";
     if (s.deleteStyle->isEnabled() || !removableStyle(active).isEmpty() ||
         !removableStyle(assetRoot() + "/styles/Signal Green").isEmpty())
