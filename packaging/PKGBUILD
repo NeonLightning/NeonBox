@@ -1,6 +1,6 @@
 pkgname=neonbox
-pkgver=0.1.0
-pkgrel=9
+pkgver=0.1.1
+pkgrel=1
 pkgdesc="NeonBox Wayland desktop with an independent recovery session"
 arch=(x86_64)
 license=(GPL-3.0-or-later GPL-2.0-only)

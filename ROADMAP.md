@@ -4,7 +4,7 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
-## CachyOS session fixes after v0.1.0
+## Changes in v0.1.1
 
 Local Arch revision 9 refreshes decorations when Theme Maker overwrites the active personal theme. Button previews reflect generated icons, custom artwork and hover fallback.
 
@@ -18,11 +18,11 @@ Local Arch revision 4 reveals Quicklinks on pin, previews snaps immediately and 
 
 Local Arch revision 3 updates matching login profiles when the primary display changes, adds Print Screen and Super+Shift+S, and includes opt-in synchronized GLES rendering for mixed GPU testing. Physical output flicker still needs verification.
 
-Local Arch revision 2 enables eligible XDG login entries, keeps toolbar removals and output choices, routes notifications to the primary display and enables edge snapping by default. The compositor adds a continuous title-bar input area and an optional named virtual output. The live machine uses Intel VAAPI for Sunshine on Virtual-Tablet. Check title-bar hover and overlap on physical displays after a fresh login.
+Local Arch revision 2 enables eligible XDG login entries, keeps toolbar removals and output choices, routes notifications to the primary display and enables edge snapping by default. The compositor adds a continuous title-bar input area and an optional named virtual output. Sunshine can stream a dedicated virtual output. Check title-bar hover and overlap on physical displays after a fresh login.
 
 ## Local packages and login sessions
 
-Version 0.1.0 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.0](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) includes Linux x86-64 downloads, checksums and a source bundle.
+Version 0.1.1 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. On v0.1.0, Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.1](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) includes Linux x86-64 downloads, checksums and a source bundle.
 
 ## Performance and stability pass
 

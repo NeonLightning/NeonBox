@@ -1,6 +1,6 @@
 # NeonBox
 
-## [View all 13 screenshots](docs/screenshots/README.md) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) · [Install](packaging/README.md)
+## [View all 13 screenshots](docs/screenshots/README.md) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) · [Install](packaging/README.md)
 
 NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor.
 
@@ -26,12 +26,12 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 
 ## Get started
 
-[Download NeonBox 0.1.0 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+[Download NeonBox 0.1.1 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
 
-On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/neonbox-0.1.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/SHA256SUMS) to an empty directory. From that directory run
+On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/SHA256SUMS) to an empty directory. From that directory run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.0-1-x86_64.pkg.tar.zst
+sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.1-1-x86_64.pkg.tar.zst
 ```
 
 Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.
