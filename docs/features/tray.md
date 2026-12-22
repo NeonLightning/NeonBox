@@ -4,6 +4,8 @@
 
 Toolbar → Task buttons supports text, icons, both, tab grouping and application grouping. Tray and clock controls the order and visibility of device controls and the application icon section. Right-click the toolbar time to open Tray and clock for that bar. The toolbar clock is independent of the floating clock. Clock formats follow Qt date/time syntax.
 
+If another StatusNotifierWatcher such as KDE’s is already running, NeonBox joins it as a host and loads existing application icons. Otherwise NeonBox provides the watcher. Both paths track registrations and removals.
+
 The tray expands as icons appear and returns space to the task list when they disappear. Slot size follows the toolbar’s inner height, or its inner width on vertical bars. The configured toolbar length stays the same.
 
 For a 24-hour clock try `HH:mm`. For a 12-hour clock try `h:mm AP`. Run `neonbox-clock` for the independent floating clock. Drag to reposition it, click for the date, or right-click to choose analog mode, time zone and stacking layer. Use `neonbox-clock --windowed` for a decorated window.

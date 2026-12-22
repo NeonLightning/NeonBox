@@ -29,7 +29,36 @@ class Watcher : public QObject, protected QDBusContext {
     Q_PROPERTY(int ProtocolVersion READ version)
   public:
     QMap<S, Item> items;
-    QDBusServiceWatcher services;
+    QDBusServiceWatcher services, owners;
+    const S watcherPath = "/StatusNotifierWatcher";
+    const S hostName = "org.kde.StatusNotifierHost-" + S::number(getpid());
+    S upstream;
+    int revision = 0;
+
+    void attach() {
+        const auto owner = bus().interface()->serviceOwner(watcherName).value();
+        if (owner == bus().baseService())
+            return;
+        if (!upstream.isEmpty()) {
+            for (S signal : words("StatusNotifierItemRegistered StatusNotifierItemUnregistered"))
+                bus().disconnect(upstream, watcherPath, watcherName, signal, this, SLOT(syncItems()));
+            upstream.clear();
+            ++revision;
+        }
+        if (owner.isEmpty() && bus().registerService(watcherName)) {
+            Q_EMIT StatusNotifierHostRegistered();
+            return;
+        }
+        // A desktop service such as kded may own the watcher across panel restarts.
+        upstream = bus().interface()->serviceOwner(watcherName).value();
+        if (upstream.isEmpty())
+            return;
+        for (S signal : words("StatusNotifierItemRegistered StatusNotifierItemUnregistered"))
+            bus().connect(upstream, watcherPath, watcherName, signal, this, SLOT(syncItems()));
+        bus().registerService(hostName);
+        bus().asyncCall(call(upstream, watcherPath, watcherName, "RegisterStatusNotifierHost", {hostName}));
+        syncItems();
+    }
     QStringList registered() const { return items.keys(); }
     bool host() const { return true; }
     int version() const { return 0; }
@@ -49,12 +78,16 @@ class Watcher : public QObject, protected QDBusContext {
         bus().registerObject("/StatusNotifierWatcher", this,
                              QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllProperties |
                                  QDBusConnection::ExportAllSignals);
-        if (!bus().registerService(watcherName))
-            qWarning() << "Another status notifier watcher is running";
+        owners.setConnection(bus());
+        owners.addWatchedService(watcherName);
+        connect(&owners, &QDBusServiceWatcher::serviceOwnerChanged, this, [this] { attach(); });
+        attach();
     }
   public Q_SLOTS:
     void RegisterStatusNotifierHost(QString) { Q_EMIT StatusNotifierHostRegistered(); }
     void RegisterStatusNotifierItem(QString service) {
+        if (!upstream.isEmpty())
+            return;
         bool path = service.startsWith('/');
         Item item;
         item.service = path ? message().service() : service;
@@ -68,6 +101,35 @@ class Watcher : public QObject, protected QDBusContext {
         refresh();
     }
   private Q_SLOTS:
+    void syncItems() {
+        if (upstream.isEmpty())
+            return;
+        const auto request = call(upstream, watcherPath, "org.freedesktop.DBus.Properties", "Get",
+                                  {watcherName, "RegisteredStatusNotifierItems"});
+        auto pending = new QDBusPendingCallWatcher(bus().asyncCall(request), this);
+        connect(pending, &QDBusPendingCallWatcher::finished, this, [this, pending, serial = ++revision] {
+            QDBusPendingReply<QDBusVariant> reply = *pending;
+            pending->deleteLater();
+            if (serial != revision || reply.isError())
+                return;
+            QMap<S, Item> snapshot;
+            QStringList names;
+            for (const auto &key : reply.value().variant().toStringList()) {
+                const int slash = key.indexOf('/');
+                if (slash <= 0)
+                    continue;
+                auto entry = items.value(key);
+                entry.service = key.left(slash);
+                entry.path = key.mid(slash);
+                names << entry.service;
+                snapshot.insert(key, entry);
+            }
+            services.setWatchedServices(names);
+            items.swap(snapshot);
+            Q_EMIT changed();
+            refresh();
+        });
+    }
     void refresh() {
         for (auto [key, item] : items.asKeyValueRange()) {
             auto request =
