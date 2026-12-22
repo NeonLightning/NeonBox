@@ -2,6 +2,8 @@
 
 # Menu Manager
 
+Use Up and Down to highlight an entry. Enter or keypad Enter moves into a highlighted folder or launches a highlighted application. Right enters a folder, Left returns to its parent, and Escape closes the menu.
+
 To move an application into a new category, open **Applications**, create the folder, move the entry into it and preview the result. Apply the changes, then check both the desktop menu and **Quicklinks → Add from menu…**. To change only where the NeonBox submenu appears, use **Layout** instead.
 
 Right-click the desktop and open **NeonBox → Menu Manager**, use Control Center, or run `neonbox-menus`.

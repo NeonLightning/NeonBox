@@ -1,0 +1,12 @@
+--- a/src/input/keyboard.c
++++ b/src/input/keyboard.c
+@@ -457,3 +457,6 @@
+-		case XKB_KEY_Return:
+-			menu_call_selected_actions(server);
+-			break;
++		case XKB_KEY_Return:
++		case XKB_KEY_KP_Enter:
++			if (!menu_call_selected_actions(server)) {
++				menu_submenu_enter(server);
++			}
++			break;

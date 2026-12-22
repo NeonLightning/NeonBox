@@ -19,7 +19,7 @@ static void found(void *data, struct wl_registry *r, uint32_t name, const char *
 }
 static void removed(void *data, struct wl_registry *r, uint32_t name) {}
 
-int main(void) {
+int main(int argc, char **argv) {
     const char *home = getenv("HOME"), *runtime = getenv("XDG_RUNTIME_DIR"), *display = getenv("WAYLAND_DISPLAY");
     if (!home || !runtime || !display || strncmp(home, "/tmp/", 5) || strcmp(home, runtime) ||
         strcmp(display, "wayland-0") || !getenv("WLR_BACKENDS") || strcmp(getenv("WLR_BACKENDS"), "headless"))
@@ -46,14 +46,19 @@ int main(void) {
     usleep(350000);
     const int command[] = {KEY_S, KEY_E, KEY_T, KEY_L, KEY_A, KEY_Y, KEY_E, KEY_R,
                            KEY_SPACE, KEY_T, KEY_O, KEY_P, KEY_ENTER};
-    for (unsigned i = 0; i < sizeof(command)/sizeof(command[0]); ++i) {
+    const int menu[] = {KEY_F2, KEY_DOWN, KEY_ENTER, KEY_KPENTER, KEY_ENTER};
+    int test_menu = argc == 2 && !strcmp(argv[1], "--menu");
+    const int *keys = test_menu ? menu : command;
+    if (test_menu) zwp_virtual_keyboard_v1_modifiers(kbd, 0, 0, 0, 0);
+    unsigned count = (test_menu ? sizeof(menu) : sizeof(command)) / sizeof(int);
+    for (unsigned i = 0; i < count; ++i) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         uint32_t ms = now.tv_sec*1000 + now.tv_nsec/1000000;
-        zwp_virtual_keyboard_v1_key(kbd, ms, command[i], WL_KEYBOARD_KEY_STATE_PRESSED);
-        zwp_virtual_keyboard_v1_key(kbd, ms, command[i], WL_KEYBOARD_KEY_STATE_RELEASED);
+        zwp_virtual_keyboard_v1_key(kbd, ms, keys[i], WL_KEYBOARD_KEY_STATE_PRESSED);
+        zwp_virtual_keyboard_v1_key(kbd, ms, keys[i], WL_KEYBOARD_KEY_STATE_RELEASED);
         if (wl_display_roundtrip(d) < 0) return 8;
-        usleep(20000);
+        usleep(test_menu ? 130000 : 20000);
     }
     zwp_virtual_keyboard_v1_destroy(kbd);
     wl_display_flush(d);

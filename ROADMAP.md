@@ -6,6 +6,8 @@ Build a dedicated Wayland dock for independently configurable widgets and applic
 
 ## After v0.1.1
 
+Enter and keypad Enter navigate highlighted folders and activate menu entries. A headless test covers both keys across two nested folders.
+
 The desktop shortcut editor now lists built-in actions, supports reassignment and disabling, and saves a pending key entry on Apply. Alt+Left and Alt+Right are free for application history by default.
 
 ## Changes in v0.1.1

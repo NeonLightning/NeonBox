@@ -22,6 +22,12 @@ trap cleanup EXIT
 cp tests/helpers/test-stream.py tests/helpers/test-network.py tests/helpers/test-sleep.py tests/helpers/theme-probe.cpp "$d/"
 cp src/common/{themeenv.h,xdgpaths.h,qtpalette.h} "$d/"
 touch "$d/.neonbox-test"
+keyboard=${KEYBOARD_XML:-build/private-work/src/wlroots/protocol/virtual-keyboard-unstable-v1.xml}
+if [[ -f "$keyboard" ]] && command -v wayland-scanner >/dev/null && pkg-config --exists wayland-client xkbcommon; then
+    wayland-scanner client-header "$keyboard" "$d/keyboard.h"
+    wayland-scanner private-code "$keyboard" "$d/keyboard.c"
+    cc -I"$d" tests/helpers/test-command.c "$d/keyboard.c" -lwayland-client -lxkbcommon -o "$d/key-menu"
+fi
 cp -a build/private "$d/app"
 cd "$d/app"
 if [[ $xwayland == disabled ]];then
@@ -49,6 +55,7 @@ startup "$XDG_CONFIG_HOME" disabled 'X-GNOME-Autostart-enabled=false'
 startup "$XDG_CONFIG_HOME" other 'NotShowIn=NeonBox;'
 
 echo '{"followFluxbox":true,"clipEnabled":true}' > "$XDG_CONFIG_HOME/neonbox/settings.json"
+if [[ -x "$d/key-menu" ]];then echo "None F2 :RootMenu" > "$XDG_CONFIG_HOME/neonbox/keys";fi
 dbus-run-session bash -se <<'TEST'
 set -o pipefail
 export NEONBOX_PORTAL=private
@@ -72,6 +79,27 @@ sleep .3
 for file in started hidden disabled other; do test ! -e "$HOME/$file"; done
 rm "$XDG_CONFIG_HOME/neonbox/autostart.json"
 echo 'XDG login discovery, desktop exclusions and disabled overrides passed'
+if [[ -x "$HOME/key-menu" ]]; then
+    cfg="$XDG_CONFIG_HOME/neonbox"
+    "$qt" generate
+    cat >"$cfg/menu.xml" <<MENU
+<openbox_menu><menu id="root-menu"><separator label="Test"/>
+<menu id="one" label="Folder"><separator label="Heading"/>
+<menu id="two" label="Nested"><item label="Launch">
+<action name="Execute" command="touch $HOME/launched"/>
+</item></menu></menu></menu></openbox_menu>
+MENU
+    kill -HUP "$server"
+    sleep .6
+    "$HOME/key-menu" --menu
+    for i in {1..20};do test ! -f "$HOME/launched" || break; sleep .1;done
+    test -f "$HOME/launched"
+    rm "$cfg/keys"
+    "$qt" generate
+    kill -HUP "$server"
+    sleep .5
+    echo 'Enter and keypad Enter navigated nested menus and launched the selected item'
+fi
 "$qt" outputs --verify-headless > "$HOME/outputs"
 grep HEADLESS-1 "$HOME/outputs"
 grep HEADLESS-2 "$HOME/outputs"
