@@ -1,10 +1,24 @@
 # NeonBox
 
-NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor. Choose it from your existing login screen. KWin and Plasma are optional.
+## [View all 13 screenshots](docs/screenshots/README.md) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) · [Install](packaging/README.md)
 
-[![NeonBox desktop with the cascading applications menu and toolbar layout settings](docs/screenshots/desktop.png)](docs/screenshots/README.md)
+NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor.
 
-[View all 13 screenshots](docs/screenshots/README.md) · [Download v0.1.0](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0)
+**[Desktop context menu](docs/screenshots/desktop.png)** · **[Taskbar context menu](docs/screenshots/task-menu.png)** · [Control Center](docs/screenshots/control-center.png) · [Settings](docs/screenshots/settings.png) · [Theme Maker](docs/screenshots/theme-maker.png)
+
+### Desktop context menu
+
+Right-click the desktop to browse applications and open the NeonBox tools.
+
+![Cascading desktop menu with the NeonBox submenu open beside toolbar settings](docs/screenshots/desktop.png)
+
+### Taskbar context menu
+
+Right-click a task to pin it to Quicklinks, move or resize its window, or create a window rule.
+
+![Taskbar context menu with Move highlighted below Control Center](docs/screenshots/task-menu.png)
+
+**[Browse the full screenshot gallery](docs/screenshots/README.md)**
 
 NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches. The desktop shell, Settings, Theme Maker, GTK and Qt editors, menu generator and launch helper are compiled C++17. The user session needs neither Python nor Plasma. Python may be used by build tools such as Meson.
 

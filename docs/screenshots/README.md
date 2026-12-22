@@ -1,4 +1,6 @@
-# NeonBox in pictures
+# NeonBox screenshots
+
+**[Desktop context menu](desktop.png)** · **[Taskbar context menu](task-menu.png)** · [Control Center](control-center.png) · [Settings](settings.png) · [Menu Manager](menu-manager.png) · [Theme Maker](theme-maker.png)
 
 These 1280 × 720 screenshots show [NeonBox 0.1.0](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) running on an isolated Wayland display with the Arch package. The profile uses Signal Green, a blue-to-green gradient and **Follow Fluxbox** for Qt colors. The virtual monitor appears as HEADLESS-1.
 

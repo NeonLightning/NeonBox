@@ -1,5 +1,7 @@
 # Install NeonBox 0.1.0 on Linux x86-64
 
+**[View screenshots](../docs/screenshots/README.md)** · [Release downloads](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0)
+
 Download **one** package or bundle from the table and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/SHA256SUMS) into a new, empty directory. Open a terminal there. The [release page](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) also has the [source bundle](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/neonbox-0.1.0-sources.tar.gz). GitHub’s automatic source archives contain the repository alone.
 
 | System | Download |
