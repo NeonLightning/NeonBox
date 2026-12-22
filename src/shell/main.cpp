@@ -1,3 +1,4 @@
+#include "../common/ui.h"
 #include "../common/auth.h"
 #include "../common/themeenv.h"
 #include "../menus/appfolders.h"
@@ -905,57 +906,7 @@ void generate(J c) {
         if (two)
             el("nbOptions", input["switch"].toString("grp:alt_shift_toggle"));
     }
-    x.writeEmptyElement("default");
-    auto bind = [&](S key, S cmd, bool super = true) {
-        start("keybind");
-        attr("key", super ? "W-" + key : key);
-        start("action");
-        attr("name", "Execute");
-        attr("command", cmd);
-        end();
-        end();
-    };
-    if (!Auth::locker().isEmpty())
-        bind("l", quote(exe()) + " lock");
-    bind("A-m", quote(exe()) + " magnify");
-    bind("Print", quote(exe()) + " screenshot", false);
-    bind("Print", quote(exe()) + " screenshot");
-    bind("S-s", quote(exe()) + " screenshot");
-    if (c["clipShortcut"].toBool(true))
-        bind("v", quote(exe()) + " clipboard");
-    bind("space", quote(exe()) + " settings");
-    for (auto k : words("g:mark j:join n:next p:previous u:detach"))
-        bind("A-" + k.left(1), quote(exe()) + " " + k.mid(2));
-    bind("Return", quote(exe()) + " terminal");
-    bind("e", quote(exe()) + " open");
-    start("keybind");
-    attr("key", "A-F2");
-    start("action");
-    attr("name", "Execute");
-    attr("command", quote(exe()) + " run");
-    end();
-    end();
-    if (c["zoneKeys"].toBool(true))
-        for (int i = 1; i <= zones.size(); ++i) {
-            start("keybind");
-            attr("key", "W-C-" + S::number(i));
-            start("action");
-            attr("name", "SnapToRegion");
-            attr("region", "zone" + S::number(i));
-            end();
-            end();
-        }
-    if (c["mediaKeys"].toBool(true))
-        for (auto binding : words("RaiseVolume:louder LowerVolume:quieter Mute:mute MicMute:micmute "
-                                  "Play:play-pause Pause:play-pause Prev:previous Next:next Stop:stop")) {
-            start("keybind");
-            attr("key", "XF86Audio" + binding.section(':', 0, 0));
-            start("action");
-            attr("name", "Execute");
-            attr("command", quote(exe()) + " media " + binding.section(':', 1));
-            end();
-            end();
-        }
+    writeDesktopKeys(x, c);
     writeShortcuts(x);
     end(); // keyboard
     start("windowRules");

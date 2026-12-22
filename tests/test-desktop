@@ -46,7 +46,7 @@ test -S "$d/wayland-0"
 grep -q 'button="Side"' "$cfg/rc.xml"
 grep -q 'direction="Left"' "$cfg/rc.xml"
 grep -q 'key="XF86AudioRaiseVolume"' "$cfg/rc.xml"
-grep -q 'key="W-C-4"' "$cfg/rc.xml"
+grep -q 'key="C-W-4"' "$cfg/rc.xml"
 clip(){ gdbus call --session --dest org.neonlightning.NeonBox.Clipboard --object-path /Clipboard --method "org.neonlightning.NeonBox.Clipboard.$1" "${@:2}"; }
 printf 'One' | wl-copy
 for i in {1..40}; do clip history | grep -q One && break;sleep .1;done

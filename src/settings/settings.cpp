@@ -681,7 +681,7 @@ class Settings : public QWidget, public ApplicationFolders {
             original[id] = data;
             edit->document()->setModified(false);
         }
-        if (!shortcuts.commit())
+        if (!shortcuts.saveDefaults(c) || !shortcuts.commit())
             return;
         c["style"] = path;
         c["perStyleApps"] = perStyleApps->isChecked();
@@ -1076,7 +1076,7 @@ class Settings : public QWidget, public ApplicationFolders {
         zoneForm->addRow("Layout", preset);
         zoneForm->addRow("Left width", horizontal);
         zoneForm->addRow("Top height", vertical);
-        auto keyBox = new QCheckBox("Super+Ctrl+number moves the active window to a zone");
+        auto keyBox = new QCheckBox("Enable snap zone shortcuts (configure under Built-ins)");
         auto previewBox = new QCheckBox("Show a preview while dragging");
         keyBox->setChecked(c["zoneKeys"].toBool(true));
         previewBox->setChecked(c["snapPreview"].toBool(true));
@@ -1304,7 +1304,10 @@ class Settings : public QWidget, public ApplicationFolders {
         auto inputTabs = new QTabWidget;
         keysPage->addWidget(inputTabs);
         shortcuts.setup(page(inputTabs, "Keys"));
-        inputPage(page(inputTabs, "Input devices"));
+        auto builtins = page(inputTabs, "Built-ins");
+        shortcuts.setupDefaults(inputTabs, builtins, c);
+        auto devicesPage = page(inputTabs, "Input devices");
+        inputPage(devicesPage);
         fileEditor(page(inputTabs, "Mouse buttons"), "mouse",
                    "Use Fluxbox mouse contexts and commands. Mouse4–7 scroll vertically or horizontally. "
                    "Mouse8 and Mouse9 are side buttons.",
@@ -1326,13 +1329,13 @@ class Settings : public QWidget, public ApplicationFolders {
             return box;
         };
         auto history = toggle(clip, "clipEnabled", "Remember copied text during this session", false);
-        toggle(clip, "clipShortcut", "Open Clipboard with Super+V", true);
+        toggle(clip, "clipShortcut", "Enable the built-in Clipboard shortcut", true);
         auto limit = spin(5, 100, c["clipLimit"].toInt(30));
         form(clip)->addRow("Recent entries", limit);
         connect(limit, &QSpinBox::valueChanged, this, [this](int n) { c["clipLimit"] = n; });
         auto notice = new QLabel("History may contain passwords or other private text. Turning it off clears "
                                  "recent entries. Favorites are stored as plain text until removed. To use "
-                                 "another shortcut, disable Super+V and assign Clipboard under Keys.");
+                                 "another shortcut, change Clipboard under Built-ins.");
         notice->setWordWrap(true);
         clip->addWidget(notice);
         push(line(clip), "Open clipboard…", [] { run(exe(), {"clipboard"}); });
@@ -1477,7 +1480,11 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         if (target == "input") {
             tabs->setCurrentWidget(keysPage->parentWidget());
-            inputTabs->setCurrentIndex(1);
+            inputTabs->setCurrentWidget(devicesPage->parentWidget());
+        }
+        if (target == "builtins") {
+            tabs->setCurrentWidget(keysPage->parentWidget());
+            inputTabs->setCurrentWidget(builtins->parentWidget());
         }
         if (target == "keys" || target == "shortcuts")
             tabs->setCurrentWidget(keysPage->parentWidget());
@@ -1695,7 +1702,14 @@ void settingsCheck() {
     s.shortcuts.edit->appendPlainText(
         "None z :Workspace 1\nNone z :Exec printf '%s' 'A&B' > \"$HOME/key-test\"\nControl Mod1 Right "
         ":NextWorkspace\nMod1 F2 :Exec fbrun\nMod4 Shift 2 :SendToWorkspace 2");
+    s.shortcuts.defaults["close"]->setText("Super+F8");
+    s.shortcuts.defaults["files"]->clear();
+    s.shortcuts.key->setText("Mod4 f2");
+    select(s.shortcuts.action, "RootMenu");
     s.commit();
+    if (!s.shortcuts.key->text().isEmpty() ||
+        readFile(root() + "keys").count("Mod4 f2 :RootMenu") != 1)
+        qFatal("Apply failed to save the pending shortcut");
     auto menuData = readFile(root() + "menu.xml");
     if (!menuData.contains("id=\"client-menu\"><item label=\"Close\"") ||
         !menuData.contains("id=\"neonbox-monitors\"") || !menuData.contains("label=\"Test category\""))
@@ -1723,7 +1737,20 @@ void settingsCheck() {
     if (rc.count("key=\"z\"") != 1 || !rc.contains("A&amp;B") || !rc.contains("name=\"SendToDesktop\"") ||
         !rc.contains("key=\"A-C-Right\"") || !rc.contains("name=\"GoToDesktop\""))
         qFatal("Fluxbox key translation failed");
-    qInfo() << "Fluxbox keys, overrides and command quoting passed";
+    if (!rc.contains("key=\"W-F2\"") || !rc.contains("menu=\"root-menu\"") ||
+        !rc.contains("key=\"W-F8\"") || rc.contains("key=\"A-F4\"") ||
+        rc.contains("key=\"W-e\"") || rc.contains("key=\"A-Right\"") ||
+        cfg()["desktopKeys"].toObject().value("files").toString("missing") != "")
+        qFatal("Root menu shortcut or application navigation keys missing");
+    J disabled;
+    for (auto id : s.shortcuts.defaults.keys())
+        disabled[id] = "";
+    QByteArray noKeys;
+    QXmlStreamWriter noKeyWriter(&noKeys);
+    writeDesktopKeys(noKeyWriter, J{{"desktopKeys", disabled}});
+    if (noKeys.count("<keybind ") != 1 || !noKeys.contains("name=\"None\""))
+        qFatal("Disabling all shortcuts must suppress compositor defaults");
+    qInfo() << "Fluxbox keys, pending shortcut, navigation and command quoting passed";
     auto p = profiles();
     auto first = p.at(0).toObject(), second = p.at(1).toObject();
     if (first["taskPreviews"] != false || first["previewDelay"] != 460 || first["previewWidth"] != 210 ||

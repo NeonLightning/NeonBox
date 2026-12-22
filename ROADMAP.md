@@ -4,6 +4,10 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
+## After v0.1.1
+
+The desktop shortcut editor now lists built-in actions, supports reassignment and disabling, and saves a pending key entry on Apply. Alt+Left and Alt+Right are free for application history by default.
+
 ## Changes in v0.1.1
 
 Local Arch revision 9 refreshes decorations when Theme Maker overwrites the active personal theme. Button previews reflect generated icons, custom artwork and hover fallback.

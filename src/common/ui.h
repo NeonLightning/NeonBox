@@ -112,9 +112,16 @@ S removableStyle(S path);
 bool trashStyle(QWidget *owner, S path);
 
 S importMouse(S text, L *errors);
+void writeDesktopKeys(QXmlStreamWriter &xml, const J &c);
 struct Shortcuts {
+    QMap<S, QLineEdit *> defaults;
+    void setupDefaults(QTabWidget *tabs, QVBoxLayout *page, J &config);
+    bool saveDefaults(J &config);
     QByteArray original;
     QPlainTextEdit *edit = nullptr;
+    QLineEdit *key = nullptr, *argument = nullptr;
+    QComboBox *action = nullptr;
+    bool appendEntry();
     void setup(QVBoxLayout *page);
     bool commit();
 };

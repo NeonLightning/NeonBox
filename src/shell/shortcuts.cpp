@@ -1,4 +1,6 @@
 #include "../common/ui.h"
+#include "../common/auth.h"
+#include "zones.h"
 #include <xkbcommon/xkbcommon.h>
 
 QMap<S, S> customMenus;
@@ -40,6 +42,11 @@ S chord(S input) {
     static const QMap<S, S> mods{{"shift", "S"}, {"control", "C"}, {"ctrl", "C"},  {"mod1", "A"},
                                  {"alt", "A"},   {"mod4", "W"},    {"super", "W"}, {"mod3", "H"},
                                  {"mod5", "M"},  {"none", ""}};
+    if (input.contains('+')) {
+        if (input.startsWith('+') || input.endsWith('+') || input.contains("++"))
+            return {};
+        input.replace('+', ' ');
+    }
     auto tokens = input.simplified().split(' ', Qt::SkipEmptyParts);
     if (tokens.isEmpty())
         return {};
@@ -846,6 +853,7 @@ S importMouse(S text, L *errors) {
     }
     return output.join('\n');
 }
+#include "builtin-keys.inc"
 void Shortcuts::setup(QVBoxLayout *p) {
     original = readFile(root() + "keys");
     edit = new QPlainTextEdit(S::fromUtf8(original));
@@ -882,9 +890,10 @@ void Shortcuts::setup(QVBoxLayout *p) {
     p->addWidget(new QLabel("Mod4 = Super    ·    Mod1 = Alt    ·    Control    ·    Shift    ·    Use a key "
                             "name such as Return or F4"));
     r = line(p);
-    auto *key = new QLineEdit, *argument = new QLineEdit;
+    key = new QLineEdit;
+    argument = new QLineEdit;
     key->setPlaceholderText("Mod4 e");
-    auto action = combo(
+    action = combo(
         words("Exec Clipboard SnapToZone Move MoveTo MoveLeft MoveRight MoveUp MoveDown Resize ResizeTo "
               "ResizeHorizontal ResizeVertical SetAlpha SetHead SetLayer RaiseLayer LowerLayer ShadeOn "
               "ShadeOff "
@@ -954,15 +963,8 @@ void Shortcuts::setup(QVBoxLayout *p) {
     };
     fields();
     QObject::connect(action, &QComboBox::currentIndexChanged, edit, fields);
-    push(r, "Add", [=] {
-        S entry = key->text().simplified() + " :" + val(action) + " " + argument->text().trimmed();
-        Binding b;
-        S msg = parse(entry, b);
-        if (!msg.isEmpty())
-            return warn(edit, msg);
-        edit->appendPlainText(entry.trimmed());
-        key->clear();
-    });
+    push(r, "Add", [this] { appendEntry(); });
+    key->setToolTip("Apply changes also saves a shortcut entered here.");
     p->addWidget(edit, 1);
     auto status = new QLabel;
     status->setWordWrap(true);
@@ -979,9 +981,25 @@ void Shortcuts::setup(QVBoxLayout *p) {
     QObject::connect(edit, &QPlainTextEdit::textChanged, edit, feedback);
     feedback();
     p->addWidget(new QLabel(
-        "Built in     Alt+F2  Run     ·     Super+Space  Settings     ·     Super+Return  Terminal"));
+        "Use Built-ins to change desktop shortcuts. Apply also saves a filled shortcut row."));
+}
+bool Shortcuts::appendEntry() {
+    S entry = key->text().simplified() + " :" + val(action);
+    if (argument->isEnabled() && !argument->text().trimmed().isEmpty())
+        entry += " " + argument->text().trimmed();
+    Binding binding;
+    S error = parse(entry, binding);
+    if (!error.isEmpty()) {
+        warn(edit, error);
+        return false;
+    }
+    edit->appendPlainText(entry);
+    key->clear();
+    return true;
 }
 bool Shortcuts::commit() {
+    if (!key->text().trimmed().isEmpty() && !appendEntry())
+        return false;
     if (!edit->document()->isModified())
         return true;
     auto data = parseFile(edit->toPlainText());

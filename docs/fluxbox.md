@@ -10,7 +10,7 @@ A desktop menu can have a [begin] title, nested submenus, disabled [nop] labels,
 
 ## Keyboard shortcuts
 
-Open **Settings → Shortcuts** or run `build/neonbox-qt settings keys`. Enter a combination such as `Mod4 e`, select **Exec**, enter `dolphin`, and click **Add**. You can also edit or remove lines directly. **Import Fluxbox keys** previews supported lines and reports skipped lines. **Apply changes** saves the editable file at `~/.config/neonbox/keys` and reloads the compositor. Files under `~/.fluxbox` stay untouched. If you edit the file externally, run `build/neonbox-qt generate && build/neonbox-qt refresh` inside the session.
+Open **Settings → Shortcuts** or run `build/neonbox-qt settings keys`. Enter a combination such as `Mod4 e`, select **Exec**, enter `dolphin`, and click **Add**. **Apply changes** also accepts a filled shortcut row directly. Use [Built-ins](features/input.md#desktop-shortcuts) to reassign or disable the desktop defaults. You can also edit or remove lines directly. **Import Fluxbox keys** previews supported lines and reports skipped lines. **Apply changes** saves the editable file at `~/.config/neonbox/keys` and reloads the compositor. Files under `~/.fluxbox` stay untouched. If you edit the file externally, run `build/neonbox-qt generate && build/neonbox-qt refresh` inside the session.
 
 ```text
 Mod1 F2 :Exec fbrun
