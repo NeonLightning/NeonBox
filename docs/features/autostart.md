@@ -10,6 +10,14 @@ Open **NeonBox Autostart** or run `neonbox-autostart`. The list refreshes on ope
 
 For a simple test, choose **Add command**, enter `neonbox-clock` as the executable and `--windowed` as the switches. Choose an existing starting folder. Check the next login, then disable the test entry. If a program opens twice, check [session restoration](restore.md) as well as its startup entry.
 
+## KWallet on demand
+
+With KDE Wallet installed, applications can ask D-Bus to activate it. You can leave KWallet Manager out of Autostart. Login integration can unlock a wallet before an application asks for it. An unlocked wallet may allow access without a prompt.
+
+The private NeonBox portal selects KWallet for sandboxed apps when it is the only Secret backend and there is no explicit Secret preference. For a system broker, put `org.freedesktop.impl.portal.Secret=kwallet` under `[preferred]` in `~/.config/xdg-desktop-portal/neonbox-portals.conf` if needed. Preserve other entries. Log out and back in to reload portal preferences.
+
+Chrome can choose a different password store outside Plasma. For a profile previously used with KWallet 6, fully exit Chrome and launch it with [`--password-store=kwallet6`](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/linux/password_storage.md). Arch launchers that read `~/.config/chrome-flags.conf` also accept the flag on its own line. A different backend may have a different set of saved logins. NeonBox leaves browser profiles and flags alone.
+
 ## Implementation and verification
 
 Source files include [src/session/autostart.cpp](../../src/session/autostart.cpp).

@@ -73,10 +73,21 @@ if [[ -z $preferences ]];then
         echo 'org.freedesktop.impl.portal.ScreenCast=wlr'
     } > "$preferences"
 fi
-awk '
+# Don't redirect secrets away from another installed provider.
+wallet=
+if [[ -r $system/kwallet.portal ]];then
+    wallet=kwallet
+    for file in "$system"/*.portal;do
+        if [[ ${file##*/} != kwallet.portal ]] && grep -Fq 'org.freedesktop.impl.portal.Secret' "$file";then
+            wallet=
+            break
+        fi
+    done
+fi
+awk -v wallet="$wallet" '
     { lines[NR]=$0 }
     /^\[preferred\]/ { preferred=NR }
-    /^[[:space:]]*org\.freedesktop\.impl\.portal\.(FileChooser|AppChooser|Access)[[:space:]]*=/ {
+    /^[[:space:]]*org\.freedesktop\.impl\.portal\.(FileChooser|AppChooser|Access|Secret)[[:space:]]*=/ {
         split($0, p, "="); gsub(/[[:space:]]/, "", p[1]); seen[p[1]]=1
     }
     END {
@@ -84,6 +95,8 @@ awk '
         for (i=0; i<=NR; i++) {
             if (i) print lines[i]
             if (i==preferred) {
+                secret="org.freedesktop.impl.portal.Secret"
+                if (wallet && !(secret in seen)) print secret "=" wallet
                 split("FileChooser AppChooser Access", keys, " ")
                 for (j=1; j<=3; j++) {
                     key="org.freedesktop.impl.portal." keys[j]

@@ -4,6 +4,10 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
+## After v0.1.2
+
+Use KWallet on demand for the Secret portal when it is the only installed provider. Keep explicit portal choices and leave wallet unlocking to KDE.
+
 ## Changes in v0.1.2
 
 Enter and keypad Enter navigate highlighted folders and activate menu entries. A headless test covers both keys across two nested folders.
