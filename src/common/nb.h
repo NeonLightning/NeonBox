@@ -46,6 +46,13 @@ inline L list(QJsonValue v, L fallback = {}) {
 inline L parts() {
     return words("menu quick tasks workspace tray clock");
 }
+inline L withQuicklinks(L order) {
+    if (!order.contains("quick")) {
+        auto pos = order.indexOf("tasks");
+        order.insert(pos < 0 ? order.size() : pos, "quick");
+    }
+    return order;
+}
 inline L buttons() {
     return words("icon menu desk shade lhalf rhalf iconify max close");
 }

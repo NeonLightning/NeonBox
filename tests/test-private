@@ -123,6 +123,41 @@ kill "$client"
 wait "$client" || :
 unset client
 echo 'Dual displays and PNG capture passed'
+if python3 -c 'import PyQt6.QtWidgets, PyQt6.QtTest' 2>/dev/null; then
+    python3 - "$qt" <<'TILES'
+import subprocess, sys
+from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtTest import QTest
+app = QApplication([])
+def remote(*args):
+    return subprocess.check_output([sys.argv[1], "remote", *args], text=True)
+def geometry():
+    return {row[1]: tuple(map(int, row[4:8])) for row in
+            (line.split() for line in remote("inspect").splitlines()) if row[0] == "G"}
+def show(width):
+    previous = set(geometry())
+    window = QWidget()
+    window.setMinimumWidth(width)
+    window.resize(max(width, 400), 240)
+    window.show()
+    QTest.qWait(400)
+    wid, = set(geometry()) - previous
+    return window, wid
+wide, a = show(790)
+small, b = show(200)
+for left, right in ((a, b), (b, a)):
+    remote("right", right)
+    QTest.qWait(300)
+    remote("left", left)
+    QTest.qWait(400)
+    boxes = geometry()
+    x, y, width, height = boxes[left]
+    rx, ry, rw, rh = boxes[right]
+    assert boxes[a][2] >= 790 and x + width <= rx and y == ry, boxes
+    assert rx + rw - x <= wide.screen().size().width(), boxes
+print("Opposite tiles share the divider and respect minimum widths")
+TILES
+fi
 for tool in 'control disks' 'control accessibility' 'magnify';do
     "$qt" $tool >"$HOME/page-log" 2>&1 & client=$!
     sleep 1

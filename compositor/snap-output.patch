@@ -1,0 +1,43 @@
+--- a/include/labwc.h
++++ b/include/labwc.h
+@@ -311,1 +311,2 @@
+-	double grab_x, grab_y;
++	double grab_x, grab_y;
++	double nb_snap_x, nb_snap_y;
+--- a/src/interactive.c
++++ b/src/interactive.c
+@@ -135,2 +135,2 @@
+-	server->grab_x = seat->cursor->x;
+-	server->grab_y = seat->cursor->y;
++	server->nb_snap_x = server->grab_x = seat->cursor->x;
++	server->nb_snap_y = server->grab_y = seat->cursor->y;
+@@ -181,1 +181,20 @@
+-	struct output *output = output_nearest_to_cursor(seat->server);
++	/* Keep the approached side of a shared edge through small overshoots.
++	 * Remember a point, not an output pointer that could be unplugged.
++	 * Both overlay and release use this same decision. */
++	struct server *s = seat->server;
++	struct output *output = output_nearest_to_cursor(s);
++	struct wlr_output *previous = wlr_output_layout_output_at(
++		s->output_layout, s->nb_snap_x, s->nb_snap_y);
++	double x = seat->cursor->x, y = seat->cursor->y;
++	if (previous && output && previous != output->wlr_output) {
++		struct wlr_box box;
++		wlr_output_layout_get_box(s->output_layout, previous, &box);
++		if (x >= box.x - snap_range && x < box.x + box.width + snap_range
++				&& y >= box.y - snap_range && y < box.y + box.height + snap_range) {
++			output = output_from_wlr_output(s, previous);
++		}
++	}
++	if (output && previous != output->wlr_output) {
++		s->nb_snap_x = x;
++		s->nb_snap_y = y;
++	}
+@@ -195,1 +214,6 @@
+-	if (cursor_x <= area->x + snap_range) {
++	/* At a top corner give the top edge priority when it is closest. */
++	if (cursor_y <= area->y + snap_range && cursor_y - area->y <= cursor_x - area->x
++			&& cursor_y - area->y <= area->x + area->width - 1 - cursor_x) {
++		return rc.snap_top_maximize ? VIEW_EDGE_CENTER : VIEW_EDGE_UP;
++	}
++	if (cursor_x <= area->x + snap_range) {

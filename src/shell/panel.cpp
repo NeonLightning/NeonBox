@@ -679,6 +679,7 @@ class Bar : public Surface {
         if (!ids.contains(key))
             ids << key;
         bar["launch"] = A::fromStringList(ids);
+        bar["order"] = A::fromStringList(withQuicklinks(list(bar["order"], parts())));
         if (index < p.size()) {
             p[index] = bar;
             save("panels.json", p);

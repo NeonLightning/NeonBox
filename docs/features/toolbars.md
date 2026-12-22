@@ -2,6 +2,8 @@
 
 # Toolbars and auto-hide
 
+Adding a pin from the Quicklinks tab or task menu shows Quicklinks on that toolbar. If the component was hidden, it appears before the task list. Removing the component from Layout hides its pins without deleting them.
+
 Removing the last toolbar from a display leaves it empty across reloads and reconnects. Choose **Add** to put a toolbar back. Only changing the screen selector moves an existing named toolbar. Newly discovered monitors still get an initial toolbar.
 
 ## Set up a main bar and a TV bar

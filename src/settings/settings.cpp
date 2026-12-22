@@ -157,7 +157,9 @@ class Settings : public QWidget, public ApplicationFolders {
         b["taskMenu"] = task.get();
         profilesList[idx] = b;
     }
-    void addPin(S id) {
+    void addPin(S id, bool reveal = true) {
+        if (reveal)
+            order.load(withQuicklinks(values(order.used)));
         if (values(pins).contains(id))
             return;
         auto a = lookup(id);
@@ -199,7 +201,7 @@ class Settings : public QWidget, public ApplicationFolders {
         task.load(list(b["taskMenu"], ::actions()));
         pins->clear();
         for (auto id : list(b["launch"]))
-            addPin(id);
+            addPin(id, false);
     }
     void rebuildBars(int index) {
         QSignalBlocker block(bars);
@@ -1474,6 +1476,16 @@ void settingsCheck() {
     quick.store();
     if (quick.profilesList.at(1).toObject()["output"] != "offline-test")
         qFatal("Toolbar moved after a monitor refresh");
+    quick.order.load({"menu", "tasks", "clock"});
+    quick.addPin("@terminal");
+    quick.addPin("@terminal");
+    if (quick.order.get() != A{"menu", "quick", "tasks", "clock"})
+        qFatal("Pinning did not reveal Quicklinks before tasks");
+    quick.order.load({"menu", "tasks"});
+    quick.store();
+    quick.load(1);
+    if (quick.order.get() != A{"menu", "tasks"})
+        qFatal("Loading a toolbar revealed explicitly hidden Quicklinks");
     quick.profilesList = A{};
     quick.rebuildBars(-1);
     quick.store();

@@ -1,0 +1,99 @@
+diff -rU0 a/include/view.h b/include/view.h
+--- a/include/view.h
++++ b/include/view.h
+@@ -592,0 +593 @@
++struct wlr_box nb_tile_frame(struct view *view, struct output *output, enum view_edge edge);
+diff -rU0 a/src/overlay.c b/src/overlay.c
+--- a/src/overlay.c
++++ b/src/overlay.c
+@@ -111,27 +110,0 @@
+-/* TODO: share logic with view_get_edge_snap_box() */
+-static struct wlr_box get_edge_snap_box(enum view_edge edge, struct output *output)
+-{
+-	struct wlr_box box = output_usable_area_in_layout_coords(output);
+-	switch (edge) {
+-	case VIEW_EDGE_RIGHT:
+-		box.x += box.width / 2;
+-		/* fallthrough */
+-	case VIEW_EDGE_LEFT:
+-		box.width /= 2;
+-		break;
+-	case VIEW_EDGE_DOWN:
+-		box.y += box.height / 2;
+-		/* fallthrough */
+-	case VIEW_EDGE_UP:
+-		box.height /= 2;
+-		break;
+-	case VIEW_EDGE_CENTER:
+-		/* <topMaximize> */
+-		break;
+-	default:
+-		/* not reached */
+-		assert(false);
+-	}
+-	return box;
+-}
+-
+@@ -144,2 +117,2 @@
+-	struct wlr_box box = get_edge_snap_box(seat->overlay.active.edge,
+-		seat->overlay.active.output);
++	struct wlr_box box = nb_tile_frame(seat->server->grabbed_view,
++		seat->overlay.active.output, seat->overlay.active.edge);
+@@ -211,2 +184,2 @@
+-		struct wlr_box box = get_edge_snap_box(seat->overlay.active.edge,
+-			seat->overlay.active.output);
++		struct wlr_box box = nb_tile_frame(seat->server->grabbed_view,
++			seat->overlay.active.output, seat->overlay.active.edge);
+diff -rU0 a/src/view.c b/src/view.c
+--- a/src/view.c
++++ b/src/view.c
+@@ -420,39 +420 @@
+-static struct wlr_box
+-view_get_edge_snap_box(struct view *view, struct output *output,
+-		enum view_edge edge)
+-{
+-	struct wlr_box usable = output_usable_area_in_layout_coords(output);
+-	int x_offset = edge == VIEW_EDGE_RIGHT
+-		? (usable.width + rc.gap) / 2 : rc.gap;
+-	int y_offset = edge == VIEW_EDGE_DOWN
+-		? (usable.height + rc.gap) / 2 : rc.gap;
+-
+-	int base_width, base_height;
+-	switch (edge) {
+-	case VIEW_EDGE_LEFT:
+-	case VIEW_EDGE_RIGHT:
+-		base_width = (usable.width - 3 * rc.gap) / 2;
+-		base_height = usable.height - 2 * rc.gap;
+-		break;
+-	case VIEW_EDGE_UP:
+-	case VIEW_EDGE_DOWN:
+-		base_width = usable.width - 2 * rc.gap;
+-		base_height = (usable.height - 3 * rc.gap) / 2;
+-		break;
+-	default:
+-	case VIEW_EDGE_CENTER:
+-		base_width = usable.width - 2 * rc.gap;
+-		base_height = usable.height - 2 * rc.gap;
+-		break;
+-	}
+-
+-	struct border margin = ssd_get_margin(view->ssd);
+-	struct wlr_box dst = {
+-		.x = x_offset + usable.x + margin.left,
+-		.y = y_offset + usable.y + margin.top,
+-		.width = base_width - margin.left - margin.right,
+-		.height = base_height - margin.top - margin.bottom,
+-	};
+-
+-	return dst;
+-}
++#include "tiles.inc"
+@@ -2197,0 +2160,8 @@
++	/* A newly tiled client may need more than half of the usable area. */
++	struct view *peer, *tmp;
++	wl_list_for_each_safe(peer, tmp, &view->server->views, link) {
++		if (nb_tile_peer(view, peer, output)
++				&& (peer->tiled == view_edge_invert(edge) || peer->tiled == edge)) {
++			view_apply_tiled_geometry(peer);
++		}
++	}

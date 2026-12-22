@@ -836,6 +836,10 @@ void generate(J c) {
     el("cornerGuard", S::number(qBound(0, c["cornerGuard"].toInt(), 500)));
     start("overlay");
     el("enabled", c["snapPreview"].toBool(true) ? "yes" : "no");
+    start("delay");
+    el("inner", "0");
+    el("outer", "0");
+    end();
     end();
     end();
     auto zones = snapZones(c);

@@ -4,6 +4,8 @@
 
 Drag a title bar to the top and release to maximize, or to the left or right edge for half-screen tiling. **Edge snap distance** defaults to 12 pixels. Set it to zero to turn this off. If an older profile saved zero, raise the distance to enable snapping.
 
+A snap preview appears immediately. Crossing a shared edge by less than the snap distance keeps the target on the screen you approached from. Move farther to switch screens. Opposite tiles share a divider and account for the frame and each app’s reported minimum size. If the minimums cannot fit together, NeonBox requests equal halves. Apps that refuse those sizes can still overlap.
+
 In **Settings → Windows**, choose **ClickToFocus** to keep typing in the current window while moving the pointer. **FocusUnderMouse** follows pointer movement. **StrictMouseFocus** also focuses a newly exposed window beneath a stationary pointer. **Raise on focus** determines whether the newly focused window comes to the front.
 
 ## Switch windows
