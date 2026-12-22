@@ -2,6 +2,10 @@
 
 NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor. Choose it from your existing login screen. KWin and Plasma are optional.
 
+[![NeonBox desktop with the cascading applications menu and toolbar layout settings](docs/screenshots/desktop.png)](docs/screenshots/README.md)
+
+[View all 13 screenshots](docs/screenshots/README.md) · [Download v0.1.0](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0)
+
 NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches. The desktop shell, Settings, Theme Maker, GTK and Qt editors, menu generator and launch helper are compiled C++17. The user session needs neither Python nor Plasma. Python may be used by build tools such as Meson.
 
 [Browse the feature guides](docs/README.md) for setup instructions, examples, troubleshooting and links to the implementation.
@@ -17,6 +21,16 @@ sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.0-
 ```
 
 Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.
+
+## Screenshots
+
+| Control Center | Menu Manager |
+| --- | --- |
+| ![Desktop tools in Control Center](docs/screenshots/control-center.png) | ![Reordering desktop menu entries](docs/screenshots/menu-manager.png) |
+| **Themes and application colors** | **Theme Maker** |
+| ![Signal Green preview and GTK and Qt options](docs/screenshots/themes.png) | ![Editing window button icons by state](docs/screenshots/button-icons.png) |
+
+[Explore Settings, task previews, shortcuts and the GTK and Qt editors](docs/screenshots/README.md)
 
 ## Build from source
 

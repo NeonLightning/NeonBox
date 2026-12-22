@@ -2,7 +2,7 @@
 
 Right-click the desktop and open **NeonBox**. Use **Settings** for the desktop layout or **Control Center** to search for a tool. Each guide includes a practical example and links to the code and tests behind it.
 
-[Desktop overview](desktop.md) · [Build and install](building.md) · [Fluxbox syntax](fluxbox.md) · [Test setup](../tests/README.md) · [Packages and login sessions](../packaging/README.md)
+[Screenshot gallery](screenshots/README.md) · [Desktop overview](desktop.md) · [Build and install](building.md) · [Fluxbox syntax](fluxbox.md) · [Test setup](../tests/README.md) · [Packages and login sessions](../packaging/README.md)
 
 ## Desktop and applications
 - [Toolbars and auto-hide](features/toolbars.md) — Build a different bar for each display.
