@@ -207,17 +207,20 @@ class Icon : public QAbstractButton {
     const Theme *theme;
     int opacity;
     bool systemIcon = false;
+    int extent;
 
   public:
     std::function<void()> left, right;
     std::function<void(int)> wheel;
-    Icon(QWidget *parent, const Theme *style, int alpha)
-        : QAbstractButton(parent), theme(style), opacity(alpha) {
+    Icon(QWidget *parent, const Theme *style, int alpha, int extent = 21, bool vertical = false)
+        : QAbstractButton(parent), theme(style), opacity(alpha), extent(extent) {
         setContextMenuPolicy(Qt::PreventContextMenu);
-        setFixedWidth(21);
-        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
+        if (vertical)
+            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        else
+            setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
     }
-    QSize sizeHint() const override { return {21, 16}; }
+    QSize sizeHint() const override { return {extent, extent}; }
     void mousePressEvent(QMouseEvent *e) override {
         if (e->button() == Qt::RightButton) {
             if (right)
@@ -231,7 +234,9 @@ class Icon : public QAbstractButton {
     }
     void paintEvent(QPaintEvent *) override {
         QPainter p(this);
-        int n = qMin(18, height());
+        int n = qMin(extent - 3, qMin(width(), height()));
+        if (n <= 0)
+            return;
         const bool hover = underMouse();
         if (hover) {
             p.setOpacity(opacity / 255.);
@@ -246,7 +251,9 @@ class Icon : public QAbstractButton {
             tint.setCompositionMode(QPainter::CompositionMode_SourceIn);
             tint.fillRect(pix.rect(), theme->foreground(hover ? "menu.hilite" : "toolbar"));
         }
-        p.drawPixmap((width() - n) / 2, (height() - n) / 2, n, n, pix);
+        QRect target(QPoint(), pix.size().scaled(n, n, Qt::KeepAspectRatio));
+        target.moveCenter(rect().center());
+        p.drawPixmap(target, pix);
     }
     void enterEvent(QEnterEvent *) override { update(); }
     void leaveEvent(QEvent *) override { update(); }

@@ -126,7 +126,8 @@ class Tray : public QWidget {
     int opacity;
     QBoxLayout *row;
     bool vertical;
-    QList<Icon *> extra;
+    int extent;
+    QMap<S, Icon *> extra;
     Icon *audio, *network, *bluetooth, *usb;
     QMap<S, Objects> snapshots;
     QMap<S, QSharedPointer<DeviceFeed>> feeds;
@@ -134,34 +135,32 @@ class Tray : public QWidget {
     A sinks;
     bool muted = false;
     int level = 0;
-    Icon *add() {
-        auto b = new Icon(this, theme, opacity);
-        if (vertical) {
-            b->setMinimumWidth(0);
-            b->setMaximumWidth(QWIDGETSIZE_MAX);
-            b->setFixedHeight(21);
-            b->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-        }
-        row->addWidget(b);
-        return b;
-    }
+    Icon *add() { return new Icon(this, theme, opacity, extent, vertical); }
     L order;
     void refresh() {
         if (!order.contains("notifiers"))
             return;
-        for (auto b : extra) {
+        // Keep existing buttons in place during status and icon updates.
+        for (const auto &key : extra.keys()) {
+            if (!watcher->items.value(key).icon.isNull())
+                continue;
+            auto b = extra.take(key);
             row->removeWidget(b);
             b->hide();
             b->deleteLater();
         }
-        extra.clear();
         int position = order.indexOf("notifiers");
-        for (auto item : watcher->items) {
+        for (auto [key, item] : watcher->items.asKeyValueRange()) {
             if (item.icon.isNull())
                 continue;
-            auto b = add();
-            row->insertWidget(position++, b);
-            extra << b;
+            auto b = extra.value(key);
+            if (!b) {
+                b = add();
+                extra.insert(key, b);
+                row->insertWidget(position, b);
+                b->show();
+            }
+            ++position;
             b->setIcon(item.icon);
             b->setToolTip(item.title);
             b->right = [=] { itemMenu(b, item); };
@@ -252,17 +251,6 @@ class Tray : public QWidget {
                                     : "drive-removable-media";
         b->updateIcon(icon, names.join('\n'));
         b->setVisible(!names.isEmpty());
-        adjustWidth();
-    }
-    void adjustWidth() {
-        int width = 0;
-        for (int i = 0; i < row->count(); i++)
-            if (!row->itemAt(i)->widget()->isHidden())
-                width += 21;
-        if (vertical)
-            setFixedHeight(width);
-        else
-            setFixedWidth(width);
     }
     void netMenu() {
         auto m = popup();
@@ -373,7 +361,6 @@ class Tray : public QWidget {
                               (muted ? "Muted · " : "") + S::number(level) + "%");
         }
         audio->setVisible(found);
-        adjustWidth();
     }
     void audioAction(L args) { run(audioProgram(), args); }
     void audioMenu() {
@@ -404,6 +391,13 @@ class Tray : public QWidget {
         qDBusRegisterMetaType<Objects>();
         qDBusRegisterMetaType<QList<QByteArray>>();
         vertical = parent->property("vertical").toBool();
+        extent = qMax(21, parent->property("trayExtent").toInt());
+        // The layout's size hint grows and shrinks with the visible children.
+        // Reserve that length before the task list takes the remaining space.
+        if (vertical)
+            setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        else
+            setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Ignored);
         row = new QBoxLayout(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight, this);
         row->setContentsMargins(0, 0, 0, 0);
         row->setSpacing(0);
@@ -437,10 +431,7 @@ class Tray : public QWidget {
         bluetooth->left = [this] { bluetoothMenu(); };
         usb->left = [this] { diskMenu(); };
         usb->right = [] { run(exe(), {"control", "drives"}); };
-        connect(watcher, &Watcher::changed, this, [this] {
-            refresh();
-            adjustWidth();
-        });
+        connect(watcher, &Watcher::changed, this, &Tray::refresh);
         refresh();
         QMap<S, S> services{{"audio", "audio"}, {"network", nm}, {"bluetooth", bt}, {"usb", ud}};
         for (auto key : order) {
@@ -460,6 +451,5 @@ class Tray : public QWidget {
             connect(feed.data(), &DeviceFeed::changed, this, sync);
             sync();
         }
-        adjustWidth();
     }
 };

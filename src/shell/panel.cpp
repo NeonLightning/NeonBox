@@ -811,6 +811,7 @@ class Bar : public Surface {
                  "toolbar toolbar.workspace toolbar.clock toolbar.iconbar.focused toolbar.iconbar.unfocused"))
             minimum = qMax(minimum, QFontMetrics(theme.font(k)).height());
         h = qMax(h, minimum + 2 * inset);
+        setProperty("trayExtent", qMax(21, h - 2 * inset));
         setFixedSize(vertical ? h : width, vertical ? width : h);
         bg = theme.texture("toolbar", size());
         content->setGeometry(rect());

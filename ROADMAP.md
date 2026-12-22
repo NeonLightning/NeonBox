@@ -2,6 +2,8 @@
 
 ## CachyOS session fixes after v0.1.0
 
+Local Arch revision 5 sizes horizontal and vertical trays from visible icons, including applications that register after login.
+
 Local Arch revision 4 reveals Quicklinks on pin, previews snaps immediately and shares a divider between opposite tiles.
 
 Local Arch revision 3 updates matching login profiles when the primary display changes, adds Print Screen and Super+Shift+S, and includes opt-in synchronized GLES rendering for mixed GPU testing. Physical output flicker still needs verification.

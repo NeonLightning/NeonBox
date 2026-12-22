@@ -3,6 +3,38 @@ int deviceChecks() {
     if (address.isEmpty() || address != qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS") ||
         home() != qEnvironmentVariable("XDG_RUNTIME_DIR"))
         return 2;
+    initTray();
+    Theme style;
+    QPixmap image(18, 18);
+    image.fill(Qt::green);
+    for (bool vertical : {false, true}) {
+        QWidget bar;
+        bar.setProperty("vertical", vertical);
+        bar.setProperty("trayOrder", QStringList{"notifiers"});
+        bar.setProperty("trayExtent", 30);
+        bar.setFixedSize(vertical ? QSize(30, 800) : QSize(800, 30));
+        auto row = new QBoxLayout(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight, &bar);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(0);
+        auto tasks = new QWidget;
+        row->addWidget(tasks, 1);
+        auto icons = tray(&bar, &style, 255);
+        row->addWidget(icons);
+        bar.show();
+        for (int count : {0, 1, 6, 10, 3, 0}) {
+            watcher->items.clear();
+            for (int i = 0; i < count; ++i)
+                watcher->items[S::number(i)].icon = QIcon(image);
+            Q_EMIT watcher->changed();
+            QEventLoop settle;
+            QTimer::singleShot(50, &settle, &QEventLoop::quit);
+            settle.exec();
+            int extent = vertical ? icons->height() : icons->width();
+            if (extent != count * 30 || extent + (vertical ? tasks->height() : tasks->width()) != 800)
+                qFatal("Tray used %d pixels for %d icons (vertical=%d)", extent, count, vertical);
+        }
+    }
+    qInfo() << "Horizontal and vertical tray growth and shrinkage passed";
     driveChecks();
     if (Removable::fstabTarget("sdb1", "/dev/sdb1 /mnt/USB\\040Disk auto noauto,user 0 0") != "/mnt/USB Disk" ||
         !Removable::fstabTarget("sdb1", "/dev/sdb1 / auto users 0 0").isEmpty() ||
