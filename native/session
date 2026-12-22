@@ -134,6 +134,9 @@ QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= ./build/neonbox-qt generate || {
     sh native/doctor >&2 || :
     exit "$rc"
 }
+if [[ -f "$XDG_CONFIG_HOME/neonbox/sync-render" ]]; then
+    export NEONBOX_SYNC_RENDER=1
+fi
 if [[ -r "$XDG_CONFIG_HOME/neonbox/virtual-output" ]]; then
     output=$(<"$XDG_CONFIG_HOME/neonbox/virtual-output")
     if [[ "$output" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$ ]]; then

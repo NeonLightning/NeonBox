@@ -14,7 +14,7 @@ export NEONBOX_SOURCES=${NEONBOX_SOURCES:-"$root/build/sources"}
 mkdir -p "$work"
 "$src/fetch-sources"
 # The prefix is exclusively for compiling. Copy only runtime files into the result.
-key=$xwayland-$(cat "$src"/{sources.sha256,portal-shm.patch} "$script" | sha256sum | cut -c1-16)
+key=$xwayland-$(cat "$src"/{sources.sha256,portal-shm.patch,gles-sync.patch} "$script" | sha256sum | cut -c1-16)
 if [[ -n ${NEONBOX_COMPAT_SDK:-} ]]; then key=compat-${NEONBOX_COMPAT_SDK##*/}-$key; fi
 extras=()
 if [[ ${NEONBOX_PRIVATE_LIBS:-0} == 1 ]] || ! pkg-config --exists 'libseat >= 0.2';then extras+=(seatd);fi
@@ -70,6 +70,7 @@ if [[ ! -e $prefix/.ready ]];then
                 sed -i '/lib = library(/,/^  )/s/^\( *\)install: true,/\1install_rpath: \x27$ORIGIN\x27,\n&/' "$work/src/$name/meson.build"
                 meson_build "$name" -Dtests=false -Dexamples=false ;;
             wlroots)
+                patch -p1 -d "$work/src/$name" < "$src/gles-sync.patch"
                 sed -i '/lib_wlr = library(/,/^)/s/install: true,/install_rpath: \x27$ORIGIN\x27, install: true,/' "$work/src/$name/meson.build"
                 meson_build "$name" -Dexamples=false -Dxwayland="$xwayland" -Drenderers=gles2 \
                     -Dbackends=drm,libinput -Dsession=enabled -Dlibliftoff=enabled -Dicon_directory=/usr/share/icons ;;

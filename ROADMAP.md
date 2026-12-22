@@ -2,6 +2,8 @@
 
 ## CachyOS session fixes after v0.1.0
 
+Local Arch revision 3 updates matching login profiles when the primary display changes, adds Print Screen and Super+Shift+S, and includes opt-in synchronized GLES rendering for mixed GPU testing. Physical output flicker still needs verification.
+
 Local Arch revision 2 enables eligible XDG login entries, keeps toolbar removals and output choices, routes notifications to the primary display and enables edge snapping by default. The compositor adds a continuous title-bar input area and an optional named virtual output. The live machine uses Intel VAAPI for Sunshine on Virtual-Tablet. Check title-bar hover and overlap on physical displays after a fresh login.
 
 ## Local packages and login sessions

@@ -1,0 +1,13 @@
+--- a/render/gles2/pass.c
++++ b/render/gles2/pass.c
+@@ -39 +39,9 @@
+-	glFlush();
++	/* Opt-in for mixed GPU systems where the other driver samples a
++	 * shared buffer before rendering or the scanout copy has completed. */
++	static int sync = -1;
++	if (sync < 0)
++		sync = getenv("NEONBOX_SYNC_RENDER") != NULL;
++	if (sync)
++		glFinish();
++	else
++		glFlush();

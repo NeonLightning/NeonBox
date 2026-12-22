@@ -370,6 +370,27 @@ Outputs matchingLayout(J profile, Outputs current) {
     }
     return !activeCount(current) || overlaps(current) ? Outputs{} : current;
 }
+// Login profiles take precedence over the reconnect cache. Keep the confirmed
+// primary on the matching profile without replacing its modes or positions.
+J withLoginPrimary(J profiles, const Outputs &confirmed) {
+    for (auto key : profiles.keys()) {
+        auto profile = profiles.value(key).toObject();
+        if (!profile["login"].toBool())
+            continue;
+        auto layout = matchingLayout(profile, confirmed);
+        if (layout.isEmpty())
+            continue;
+        bool valid = true;
+        for (int i = 0; i < layout.size(); ++i) {
+            layout[i].primary = confirmed[i].primary;
+            if (layout[i].primary && (!layout[i].enabled || !layout[i].mirror.isEmpty()))
+                valid = false;
+        }
+        if (valid)
+            profiles[key] = displayProfile(layout, true);
+    }
+    return profiles;
+}
 // Move the adjoining row or column as a unit when a monitor changes size.
 void resizeOutput(Outputs &items, int index) {
     auto &o = items[index];
@@ -710,6 +731,11 @@ void monitorChecks() {
     if (swapped.size() != 2 || !swapped.at(0).primary || swapped.at(1).mirror != "HDMI-1" ||
         ports["DP-2"] != "HDMI-1" || ports["HDMI-1"] != "DP-2")
         qFatal("Swapped display identities or mirror source lost");
+    auto changed = swapped;
+    changed[0].primary = false;
+    auto updated = withLoginPrimary(J{{"login", layout}}, changed);
+    if (matchingLayout(updated["login"].toObject(), changed) != changed)
+        qFatal("Login profile restored an obsolete primary display");
     tv.name = "DP-6";
     tv.monitor["serial"] = "44";
     if (!matchingLayout(layout, {tv, other}).isEmpty())
@@ -960,6 +986,13 @@ int displayLayout() {
         try {
             if (query() != saved)
                 throw S("The displays changed. Refresh the layout first.");
+            auto primaryName = [](const Outputs &items) -> S {
+                for (const auto &o : items)
+                    if (o.enabled && o.primary)
+                        return o.name;
+                return {};
+            };
+            const bool changedPrimary = primaryName(saved) != primaryName(canvas->items);
             changeLayout(saved, canvas->items);
             // An output swap can put a normal modal dialog on an unseen
             // monitor. Each connector gets the same independent confirmation.
@@ -1015,8 +1048,14 @@ int displayLayout() {
             dlg.setEnabled(true);
             if (!keep)
                 restoreLayout(saved);
-            if (load() && keep)
+            if (load() && keep) {
                 rememberLayout(saved, true);
+                if (changedPrimary) {
+                    auto next = withLoginPrimary(profiles, saved);
+                    if (next != profiles && store(next))
+                        canvas->changed();
+                }
+            }
         } catch (const S &error) {
             warn(&dlg, error);
         }
