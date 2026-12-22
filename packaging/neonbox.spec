@@ -1,7 +1,7 @@
 %global __os_install_post %{nil}
 %global _build_id_links none
 Name: neonbox
-Version: 0.1.1
+Version: 0.1.2
 Release: 1
 Summary: NeonBox Wayland desktop and recovery session
 License: GPL-3.0-or-later AND GPL-2.0-only

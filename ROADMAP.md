@@ -4,7 +4,7 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
-## After v0.1.1
+## Changes in v0.1.2
 
 Enter and keypad Enter navigate highlighted folders and activate menu entries. A headless test covers both keys across two nested folders.
 
@@ -28,7 +28,7 @@ Local Arch revision 2 enables eligible XDG login entries, keeps toolbar removals
 
 ## Local packages and login sessions
 
-Version 0.1.1 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. On v0.1.0, Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.1](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) includes Linux x86-64 downloads, checksums and a source bundle.
+Version 0.1.2 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. On v0.1.0, Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.2](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) includes Linux x86-64 downloads, checksums and a source bundle.
 
 ## Performance and stability pass
 

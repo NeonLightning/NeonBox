@@ -1,6 +1,6 @@
 # Run from a directory containing root/ produced by stage on Alpine.
 pkgname=neonbox
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=0
 pkgdesc="NeonBox Wayland desktop and recovery session"
 url="https://github.com/NeonLightning/NeonBox"

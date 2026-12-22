@@ -1,19 +1,19 @@
-# Install NeonBox 0.1.1 on Linux x86-64
+# Install NeonBox 0.1.2 on Linux x86-64
 
-**[View screenshots](../docs/screenshots/README.md)** · [Release downloads](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1)
+**[View screenshots](../docs/screenshots/README.md)** · [Release downloads](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2)
 
-Download **one** package or bundle from the table and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/SHA256SUMS) into a new, empty directory. Open a terminal there. The [release page](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) also has the [source bundle](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-sources.tar.gz). GitHub’s automatic source archives contain the repository alone.
+Download **one** package or bundle from the table and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/SHA256SUMS) into a new, empty directory. Open a terminal there. The [release page](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) also has the [source bundle](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-sources.tar.gz). GitHub’s automatic source archives contain the repository alone.
 
 | System | Download |
 | --- | --- |
-| Arch Linux and CachyOS | [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-1-x86_64.pkg.tar.zst) |
-| Debian 13, Devuan 6, Ubuntu 22.04 and 24.04 | [DEB](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox_0.1.1-1_amd64.deb) |
-| Fedora 44 | [Fedora RPM](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-1.Fedora.x86_64.rpm) |
-| openSUSE Tumbleweed | [Tumbleweed RPM](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-1.openSUSE.x86_64.rpm) |
-| Alpine 3.22 | [APK and build key](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-Alpine-x86_64.tar.gz) |
-| Void Linux glibc | [XBPS repository](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-void-x86_64.tar.gz) |
-| Gentoo amd64 | [Portage packages](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-gentoo-x86_64.tar.gz) |
-| NixOS x86-64 | [Nix expression and runtime](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.1/neonbox-0.1.1-nixos-x86_64.tar) |
+| Arch Linux and CachyOS | [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-1-x86_64.pkg.tar.zst) |
+| Debian 13, Devuan 6, Ubuntu 22.04 and 24.04 | [DEB](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox_0.1.2-1_amd64.deb) |
+| Fedora 44 | [Fedora RPM](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-1.Fedora.x86_64.rpm) |
+| openSUSE Tumbleweed | [Tumbleweed RPM](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-1.openSUSE.x86_64.rpm) |
+| Alpine 3.22 | [APK and build key](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-Alpine-x86_64.tar.gz) |
+| Void Linux glibc | [XBPS repository](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-void-x86_64.tar.gz) |
+| Gentoo amd64 | [Portage packages](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-gentoo-x86_64.tar.gz) |
+| NixOS x86-64 | [Nix expression and runtime](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-nixos-x86_64.tar) |
 
 ## Verify your download
 
@@ -23,25 +23,25 @@ Run the following command with GNU coreutils. Confirm that the filename you down
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-On Alpine with BusyBox use `grep '  neonbox-0.1.1-Alpine-x86_64.tar.gz$' SHA256SUMS | sha256sum -c -`.
+On Alpine with BusyBox use `grep '  neonbox-0.1.2-Alpine-x86_64.tar.gz$' SHA256SUMS | sha256sum -c -`.
 
 ## Install the package for your system
 
-For Arch, Debian, Fedora or openSUSE use the matching row directly. For Void and Gentoo extract the corresponding archive first with `tar -xzf neonbox-0.1.1-void-x86_64.tar.gz` or `tar -xzf neonbox-0.1.1-gentoo-x86_64.tar.gz`. Keep the repository index and packages together. Fedora and Tumbleweed use different XML libraries, so choose the RPM built for your distribution.
+For Arch, Debian, Fedora or openSUSE use the matching row directly. For Void and Gentoo extract the corresponding archive first with `tar -xzf neonbox-0.1.2-void-x86_64.tar.gz` or `tar -xzf neonbox-0.1.2-gentoo-x86_64.tar.gz`. Keep the repository index and packages together. Fedora and Tumbleweed use different XML libraries, so choose the RPM built for your distribution.
 
 | System | Install | Remove after logging out of NeonBox |
 | --- | --- | --- |
-| Arch or CachyOS | `sudo pacman -U ./neonbox-0.1.1-1-x86_64.pkg.tar.zst` | `sudo pacman -R neonbox` |
-| Debian 13, Devuan 6, Ubuntu 22.04 or 24.04 | `sudo apt install ./neonbox_0.1.1-1_amd64.deb` | `sudo apt remove neonbox` |
-| Fedora 44 | `sudo dnf install ./neonbox-0.1.1-1.Fedora.x86_64.rpm` | `sudo dnf remove neonbox` |
-| openSUSE Tumbleweed | `sudo zypper install ./neonbox-0.1.1-1.openSUSE.x86_64.rpm` | `sudo zypper remove neonbox` |
+| Arch or CachyOS | `sudo pacman -U ./neonbox-0.1.2-1-x86_64.pkg.tar.zst` | `sudo pacman -R neonbox` |
+| Debian 13, Devuan 6, Ubuntu 22.04 or 24.04 | `sudo apt install ./neonbox_0.1.2-1_amd64.deb` | `sudo apt remove neonbox` |
+| Fedora 44 | `sudo dnf install ./neonbox-0.1.2-1.Fedora.x86_64.rpm` | `sudo dnf remove neonbox` |
+| openSUSE Tumbleweed | `sudo zypper install ./neonbox-0.1.2-1.openSUSE.x86_64.rpm` | `sudo zypper remove neonbox` |
 | Void glibc | `sudo xbps-install --repository="$PWD/void" neonbox` | `sudo xbps-remove neonbox` |
-| Gentoo amd64 | `sudo env PKGDIR="$PWD/gentoo" emerge -Kav =gui-wm/neonbox-bin-0.1.1` | `sudo emerge -C gui-wm/neonbox-bin` |
+| Gentoo amd64 | `sudo env PKGDIR="$PWD/gentoo" emerge -Kav =gui-wm/neonbox-bin-0.1.2` | `sudo emerge -C gui-wm/neonbox-bin` |
 
 On Alpine 3.22 use the included build key for this transaction only. Keep the key filename intact.
 
 ```sh
-tar -xzf neonbox-0.1.1-Alpine-x86_64.tar.gz
+tar -xzf neonbox-0.1.2-Alpine-x86_64.tar.gz
 keys=$(mktemp -d)
 cp /etc/apk/keys/*.pub ./Alpine/*.pub "$keys/"
 sudo apk --keys-dir "$keys" add ./Alpine/*.apk
@@ -49,7 +49,7 @@ rm -r "$keys"
 # Remove later with sudo apk del neonbox
 ```
 
-For NixOS run `tar -xf neonbox-0.1.1-nixos-x86_64.tar` and keep `default.nix` and the Linux tarball together in a directory called `neonbox` beside your configuration. Inside your existing module use the following definition and merge the two lists with any existing values.
+For NixOS run `tar -xf neonbox-0.1.2-nixos-x86_64.tar` and keep `default.nix` and the Linux tarball together in a directory called `neonbox` beside your configuration. Inside your existing module use the following definition and merge the two lists with any existing values.
 
 ```nix
 { pkgs, ... }:
@@ -70,7 +70,7 @@ The package adds two session files in `/usr/share/wayland-sessions`, tools under
 
 ## Verification and limits
 
-The following distribution tests describe the v0.1.0 baseline. See the [v0.1.1 release notes](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.1) for checks run on this update.
+The following distribution tests describe the v0.1.0 baseline. See the [v0.1.2 release notes](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) for checks run on this update.
 
 * Debian 13 QEMU passed package install, reinstall, SDDM login into both sessions, removal, and comparison of the original sessions and saved selection.
 * Arch, Ubuntu 22.04 and 24.04, Fedora 44, Tumbleweed, Alpine 3.22 and Void glibc passed container installation, library checks and removal. Devuan 6 passed those checks in a live VM. CachyOS passed dependency and staged runtime checks without a system installation.
