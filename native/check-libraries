@@ -10,7 +10,7 @@ for file in build/neonbox build/neonbox-qt build/neonbox-polkit build/neonbox-ne
     build/neonbox-network-profile build/neonbox-audio build/neonbox-mixer lock/swaylock \
     libexec/xdg-desktop-portal-wlr system-plugins/platformthemes/libneonbox.so \
     plugins/platformthemes/libneonbox.so build/plugins/platformthemes/libneonbox.so \
-    bin/* lib/*.so* plugins/imageformats/*.so plugins/iconengines/*.so \
+    plugins/styles/*.so system-plugins/styles/*.so build/plugins/styles/*.so bin/* lib/*.so* plugins/imageformats/*.so plugins/iconengines/*.so \
     plugins/platforms/*.so plugins/wayland-*/*.so lib/pipewire-*/*.so lib/spa-*/*/*.so; do
     if [ -L "$file" ];then
         if [ ! -f "$file" ];then echo "Broken library or tool link: $file";status=1;fi

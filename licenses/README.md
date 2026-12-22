@@ -2,7 +2,7 @@
 
 ## Original work
 
-Unless a more specific notice applies, the original NeonBox desktop, tools, scripts, documentation, tests and Signal Green artwork are free software under the GNU General Public License as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier `GPL-3.0-or-later`. See [GPL version 3](../LICENSE) in the source tree or GPL-3.0 here in an installed build.
+Unless a more specific notice applies, the original NeonBox desktop, tools, scripts, documentation, tests and bundled desktop artwork are free software under the GNU General Public License as published by the Free Software Foundation, either version 3 of the License or (at your option) any later version. SPDX identifier `GPL-3.0-or-later`. See [GPL version 3](../LICENSE) in the source tree or GPL-3.0 here in an installed build.
 
 The labwc compositor is a separate executable. The NeonBox compositor code and patches in compositor/ that build into labwc are licensed under [GPL version 2 only](../compositor/LICENSE), SPDX identifier `GPL-2.0-only`. The installed copy is GPL-2.0. The desktop communicates with the compositor through Wayland and a local socket.
 
@@ -26,7 +26,7 @@ The private build includes sources.sha256 and, for the SDK, compat.sha256. The f
 
 ## Desktop artwork
 
-The repository ships Signal Green. Optional styles in assets/styles and GTK themes in assets/gtk remain local and retain their own licenses. Use `NEONBOX_LOCAL_THEMES=0 ./build-auto` to include only Signal Green. The system package staging script always makes this selection.
+The repository ships Signal Green, Green Screen, Red Screen and Blue Screen with original Qt palettes for the three Screen styles, P1 Phosphor and VT Mint. Optional styles in assets/styles and GTK themes in assets/gtk remain local and retain their own licenses. Use `NEONBOX_LOCAL_THEMES=0 ./build-auto` to include only the bundled themes. The system package staging script always makes this selection.
 
 ## Before redistribution
 

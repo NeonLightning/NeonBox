@@ -18,6 +18,9 @@ if ! command -v patchelf >/dev/null;then
 fi
 mkdir -p "$out/system-plugins/platformthemes"
 if [[ ${NEONBOX_SYSTEM_THEME:-ON} == ON ]] && grep -q '^build neonbox-theme:' "$sdk/platformtheme-build/build.ninja";then
+    if grep -q '^build neonbox-styles:' "$sdk/platformtheme-build/build.ninja";then
+        install -Dm755 "$sdk/platformtheme-build/plugins/styles/libneonbox-styles.so" "$out/system-plugins/styles/libneonbox-styles.so"
+    fi
     install -m755 "$sdk/platformtheme-build/plugins/platformthemes/libneonbox.so" "$out/system-plugins/platformthemes/"
 fi
 cp -a "$sdk"/lib/lib*.so* "$out/lib/"

@@ -2,7 +2,7 @@
 #include <gio/gio.h>
 QMap<S, S> palettes() {
     QMap<S, S> result;
-    for (S folder : L{"/usr/share/color-schemes", dataDir() + "color-schemes", "/usr/share/qt6ct/colors",
+    for (S folder : L{assetRoot() + "/palettes", "/usr/share/color-schemes", dataDir() + "color-schemes", "/usr/share/qt6ct/colors",
                       dataDir() + "qt6ct/colors", NeonPaths::config() + "/qt6ct/colors"})
         for (auto f : QDir(folder).entryInfoList({"*.colors", "*.conf"}, QDir::Files))
             result[(f.suffix() == "conf" ? "qt6ct/" : "") + f.completeBaseName()] = f.filePath();

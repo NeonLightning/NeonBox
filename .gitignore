@@ -4,3 +4,6 @@
 /assets/gtk/
 /assets/styles/*
 !/assets/styles/Signal Green/
+!/assets/styles/Green Screen/
+!/assets/styles/Red Screen/
+!/assets/styles/Blue Screen/

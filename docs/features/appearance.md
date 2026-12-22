@@ -4,6 +4,18 @@
 
 Open **Control Center → Appearance**. Use **GTK Theme Editor** for GTK widgets and **Qt Theme Editor** for Qt palettes. In **Themes**, choose the application theme and apply it. Compare a newly opened Settings window and an external program. A changed window frame alone confirms only the desktop style.
 
+## Green on black
+
+In **Themes → Style and applications**, choose **Green Screen** as the desktop style, **Neon Console** as the Qt style and **Green Screen** as Qt colors. Apply to get flat buttons, square tabs and bright green selections. The desktop style uses monospace labels. Qt applications keep their configured fonts.
+
+**Neon Wire** adds thin outlines. Pair either style with **P1 Phosphor** for yellow-green text or **VT Mint** for a softer blue-green. These choices work independently of the desktop style and do not require Kvantum.
+
+![Neon Console and Neon Wire rendered with all three palettes](../screenshots/console.png)
+
+**Red Screen** and **Blue Screen** each have a matching desktop style and Qt palette. Select both fields to match window frames and applications.
+
+![The three Screen themes with both Qt styles](../screenshots/console-rgb.png)
+
 ## Shared or per-theme settings
 
 Open **Themes → Style and applications**. By default, switching NeonBox themes keeps the GTK theme, Qt style and Qt color selection. On upgrade, the active theme’s application settings become the shared defaults. Existing per-theme choices remain saved.

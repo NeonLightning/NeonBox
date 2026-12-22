@@ -11,7 +11,7 @@ sessions=$root/usr/share/wayland-sessions
 mkdir -p "$dest" "$sessions"
 tar -C "$src" --exclude='./install*' --exclude='./styles' --exclude='./gtk' -cf - . | tar -C "$dest" -xf -
 mkdir "$dest"/{styles,gtk}
-cp -a 'assets/styles/Signal Green' "$dest/styles/"
+cp -a 'assets/styles/Signal Green' assets/styles/{Green,Red,Blue}" Screen" "$dest/styles/"
 install -m755 native/session "$dest/native/session"
 install -m755 scripts/install-tools "$dest/install-tools"
 DESTDIR="$root" "$dest/install-tools"

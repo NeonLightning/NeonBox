@@ -67,7 +67,7 @@ Keep the private directory together. Use `build/private/install --user` for user
 | [src](src/) | C++ and Qt sources grouped by desktop feature |
 | [compositor](compositor/) | labwc patches, native window management code and upstream license |
 | [protocols](protocols/) | Wayland definitions used to generate C bindings |
-| [assets](assets/) | Signal Green style and default panel layout |
+| [assets](assets/) | Desktop styles, Qt palettes and default panel layout |
 | [native](native/) | Runtime session, portal startup, diagnostics and display manager configuration |
 | [scripts](scripts/) | Build helpers, dependency checksums, resource staging and launcher installation |
 | [cmake](cmake/) | Qt feature detection and LayerShellQt build configuration |
