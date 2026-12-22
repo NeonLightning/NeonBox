@@ -8,9 +8,19 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 
 ## Get started
 
-This repository contains source and package recipes. For a system installation, [build a package](packaging/BUILD.md) and follow the [installation guide](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+[Download NeonBox 0.1.0 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
 
-For a local build, install the [build prerequisites](docs/building.md) first.
+On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/neonbox-0.1.0-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.0/SHA256SUMS) to an empty directory. From that directory run
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.0-1-x86_64.pkg.tar.zst
+```
+
+Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.
+
+## Build from source
+
+To [build a package](packaging/BUILD.md) or run a local build, install the [build prerequisites](docs/building.md) first.
 
 Run these commands from the checkout root. The private build writes to `build/private/` and leaves login manager registration to the installer.
 

@@ -1,6 +1,6 @@
 # Building and installing NeonBox
 
-Run the commands below from the checkout root. For package-managed installations see [building packages](../packaging/BUILD.md) and [login screen integration](../packaging/README.md). The manual installer below points at the build directory. Keep that directory in place while its session is registered.
+For ready-to-install downloads, follow [the distribution guide](../packaging/README.md). To compile NeonBox yourself, run the commands below from the checkout root. For package-managed installations see [building packages](../packaging/BUILD.md) and [login screen integration](../packaging/README.md). The manual installer below points at the build directory. Keep that directory in place while its session is registered.
 
 ## Private build across Linux distributions
 

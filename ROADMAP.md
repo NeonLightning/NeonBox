@@ -2,11 +2,11 @@
 
 ## Local packages and login sessions
 
-Version 0.1.0 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. The source repository includes package recipes. Binary release preparation remains separate.
+Version 0.1.0 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.0](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.0) includes Linux x86-64 downloads, checksums and a source bundle.
 
 ## Performance and stability pass
 
-The six requested steps preceded local packaging. Public release preparation remains deferred.
+The six requested steps preceded local packaging. The first public release covers Linux x86-64.
 
 1. **Profiling** — Added panel startup, CPU during window changes, process descriptor counts, repeated client exits and an offscreen theme benchmark. See [test commands](tests/README.md).
 2. **Event-driven updates** — The pager subscribes to compositor events with a 30-second resync. Up to 16 read-only subscribers receive push updates. The panel coalesces queued inventories and keeps unaffected task widgets when membership changes.
