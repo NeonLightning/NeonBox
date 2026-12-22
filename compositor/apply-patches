@@ -10,6 +10,8 @@ patch -p1 < "$patch_dir/decorations.patch"
 patch -p1 < "$patch_dir/handover.patch"
 patch -p1 < "$patch_dir/focus.patch"
 patch -p1 < "$patch_dir/grips.patch"
+patch -p1 < "$patch_dir/virtual-output.patch"
+patch -p1 < "$patch_dir/title-input.patch"
 sed -i "3i#include <fcntl.h>" src/server.c
 cp "$patch_dir/borderless.inc" src/
 cp "$patch_dir/plans.inc" src/input/

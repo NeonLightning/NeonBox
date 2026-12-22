@@ -2,6 +2,8 @@
 
 # Toolbars and auto-hide
 
+Removing the last toolbar from a display leaves it empty across reloads and reconnects. Choose **Add** to put a toolbar back. Only changing the screen selector moves an existing named toolbar. Newly discovered monitors still get an initial toolbar.
+
 ## Set up a main bar and a TV bar
 
 1. In **Settings → Toolbar**, select the main toolbar. Set **Screen**, edge and alignment. **Width** on a horizontal edge becomes **Length** on a side edge. Use a percentage to follow resolution changes or pixels for a fixed length.

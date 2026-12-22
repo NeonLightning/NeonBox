@@ -1,0 +1,34 @@
+--- a/include/ssd-internal.h
++++ b/include/ssd-internal.h
+@@ -52,2 +52,3 @@
+ struct ssd {
++	struct wlr_scene_rect *title_input;
+  struct wlr_scene_tree *nb_tabs;
+--- a/src/ssd/ssd-titlebar.c
++++ b/src/ssd/ssd-titlebar.c
+@@ -44,3 +44,10 @@
+ 	ssd->titlebar.tree = wlr_scene_tree_create(ssd->tree);
++	/* Keep one input surface under the decorations across focus, hover
++	 * and texture changes. The buttons and tabs still take precedence. */
++	ssd->title_input = wlr_scene_rect_create(ssd->titlebar.tree,
++		MAX(width, 1), theme->titlebar_height, (float[4]){0, 0, 0, 0});
++	if (ssd->title_input) {
++		wlr_scene_node_set_position(&ssd->title_input->node, 0, -theme->titlebar_height);
++	}
+ 
+ 	struct ssd_sub_tree *subtree;
+@@ -314,3 +321,6 @@
++	if (ssd->title_input) {
++		wlr_scene_rect_set_size(ssd->title_input, MAX(width, 1), theme->titlebar_height);
++	}
+ 	update_visible_buttons(ssd);
+ 
+ 	/* Center buttons vertically within titlebar */
+--- a/src/ssd/ssd.c
++++ b/src/ssd/ssd.c
+@@ -155,2 +155,5 @@
++	if (ssd->title_input && node == &ssd->title_input->node) {
++		return LAB_SSD_PART_TITLE;
++	}
+ 	if (ssd->nb_tabs && node->parent == ssd->nb_tabs) return LAB_SSD_PART_TITLE;
+  const struct wl_list *part_list = NULL;

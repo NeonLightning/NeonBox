@@ -96,8 +96,22 @@ class Notices : public QObject {
             }
         }
         using Layer = LayerShellQt::Window;
+        // Re-read on each popup. A profile change or reconnect can replace
+        // both the connector and its QScreen while this service stays alive.
+        const auto primary = QJsonDocument::fromJson(readFile(root() + "display-live.json"))
+                                 .object().value("primary").toString();
+        QScreen *target = qApp->primaryScreen();
+        for (auto screen : qApp->screens()) {
+            if (screen->name() == primary) {
+                target = screen;
+                break;
+            }
+        }
+        w->setScreen(target);
         w->winId();
+        w->windowHandle()->setScreen(target);
         auto layer = Layer::get(w->windowHandle());
+        layer->setScreenConfiguration(Layer::ScreenFromQWindow);
         layer->setLayer(Layer::LayerOverlay);
         layer->setAnchors(Layer::Anchors(Layer::AnchorTop) | Layer::AnchorRight);
         layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);

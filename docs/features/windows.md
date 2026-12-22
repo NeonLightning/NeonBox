@@ -2,6 +2,8 @@
 
 # Focus, Alt+Tab and workspaces
 
+Drag a title bar to the top and release to maximize, or to the left or right edge for half-screen tiling. **Edge snap distance** defaults to 12 pixels. Set it to zero to turn this off. If an older profile saved zero, raise the distance to enable snapping.
+
 In **Settings → Windows**, choose **ClickToFocus** to keep typing in the current window while moving the pointer. **FocusUnderMouse** follows pointer movement. **StrictMouseFocus** also focuses a newly exposed window beneath a stationary pointer. **Raise on focus** determines whether the newly focused window comes to the front.
 
 ## Switch windows

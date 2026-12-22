@@ -134,6 +134,12 @@ QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= ./build/neonbox-qt generate || {
     sh native/doctor >&2 || :
     exit "$rc"
 }
+if [[ -r "$XDG_CONFIG_HOME/neonbox/virtual-output" ]]; then
+    output=$(<"$XDG_CONFIG_HOME/neonbox/virtual-output")
+    if [[ "$output" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$ ]]; then
+        export NEONBOX_VIRTUAL_OUTPUT="$output"
+    fi
+fi
 launch=("$compositor")
 # Headless tools rely on a direct compositor PID unless explicitly opted in.
 if [[ ${1:-} == --replaceable || ( -z ${WLR_BACKENDS:-} && ${NEONBOX_HANDOVER:-1} == 1 ) ]];then

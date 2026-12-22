@@ -30,6 +30,7 @@ bool arguments(S text, L &result) {
 struct Entry {
     S id, name, command, switches, folder;
     bool enabled = true;
+    bool discovered = false;
     explicit Entry(QJsonValue v = {}) {
         auto o = v.toObject();
         id = o["id"].toString(v.toString());
@@ -127,6 +128,9 @@ QList<Source> scanDesktopFiles() {
                 src.state = "Unavailable";
             else if (g_desktop_app_info_get_is_hidden(info.get()))
                 src.state = "Hidden";
+            else if (g_desktop_app_info_has_key(info.get(), "X-GNOME-Autostart-enabled") &&
+                     !g_desktop_app_info_get_boolean(info.get(), "X-GNOME-Autostart-enabled"))
+                src.state = "Disabled";
             else if (!g_desktop_app_info_get_show_in(info.get(), nullptr))
                 src.state = "Other desktop";
             else {
@@ -142,6 +146,36 @@ QList<Source> scanDesktopFiles() {
         }
     }
     return result;
+}
+// Explicit entries, including disabled overrides, take precedence over discovery.
+QList<Entry> loginEntries() {
+    QList<Entry> entries;
+    const auto sources = scanDesktopFiles();
+    QSet<S> paths, ids, eligible;
+    for (const auto &src : sources)
+        if (src.eligible)
+            eligible.insert(src.path);
+    for (auto value : QJsonDocument::fromJson(readFile(root() + "autostart.json")).array()) {
+        Entry entry(value);
+        if (entry.id.startsWith('/')) {
+            if (!eligible.contains(entry.id))
+                continue;
+            paths.insert(entry.id);
+        } else if (!entry.id.isEmpty())
+            ids.insert(entry.id);
+        entries << entry;
+    }
+    for (const auto &src : sources) {
+        if (!src.eligible || paths.contains(src.path) || ids.contains(QFileInfo(src.path).fileName()))
+            continue;
+        // Isolated nested desktops must not launch the host's system startup services.
+        if (qEnvironmentVariableIsSet("WLR_BACKENDS") &&
+            qEnvironmentVariableIsEmpty("XDG_CONFIG_DIRS") &&
+            !src.path.startsWith(NeonPaths::config() + "/autostart/"))
+            continue;
+        entries << Entry(QJsonValue(src.path));
+    }
+    return entries;
 }
 L systemctl(L args, bool &ok) {
     QProcess process;
@@ -338,8 +372,7 @@ class LoginWindow : public QDialog {
         // Re-scan unselected XDG entries so deleted or replaced files do not linger.
         for (int i = entries.size() - 1; i >= 0; --i) {
             const auto &item = entries[i];
-            if (item.id.startsWith('/') && !item.enabled && item.switches.isEmpty() &&
-                item.folder.isEmpty()) {
+            if (item.discovered) {
                 entries.removeAt(i);
                 if (selected > i)
                     --selected;
@@ -363,11 +396,12 @@ class LoginWindow : public QDialog {
             available.insert(src.path);
             bool found = false;
             for (auto &item : entries)
-                if (item.id == src.path)
+                if (item.id == src.path || item.id == QFileInfo(src.path).fileName())
                     found = true;
             if (!found) {
                 Entry e{QJsonValue(src.path)};
-                e.enabled = false;
+                e.enabled = true;
+                e.discovered = true;
                 entries << e;
             }
         }
@@ -412,6 +446,7 @@ class LoginWindow : public QDialog {
     void change(int index, Entry entry) {
         if (!editEntry(this, entry))
             return;
+        entry.discovered = false;
         if (index < 0) {
             index = entries.size();
             entries << entry;
@@ -434,7 +469,7 @@ class LoginWindow : public QDialog {
             return;
         A chosen;
         for (auto &item : entries) {
-            if (item.id.startsWith('/') && !item.enabled && item.switches.isEmpty() && item.folder.isEmpty())
+            if (item.discovered)
                 continue;
             chosen << item.json();
         }
@@ -504,6 +539,7 @@ class LoginWindow : public QDialog {
             int i = item->data(0, Qt::UserRole).toInt();
             if (i < 0)
                 return;
+            entries[i].discovered = false;
             entries[i].enabled = item->checkState(0) == Qt::Checked;
             item->setText(1, entries[i].enabled ? "Enabled" : "Off");
             selection();
@@ -678,8 +714,7 @@ J restoreSession(bool manual) {
     QMap<S, int> existing;
     for (QJsonValue w : live["windows"].toArray())
         ++existing[w["app"].toString()];
-    for (auto value : QJsonDocument::fromJson(readFile(root() + "autostart.json")).array()) {
-        Entry entry(value);
+    for (const Entry &entry : loginEntries()) {
         if (!entry.enabled)
             continue;
         if (!entry.id.isEmpty())
@@ -788,14 +823,9 @@ int autostart(bool login) {
         dlg.exec();
         return 0;
     }
-    QSet<S> eligible;
-    for (auto src : scanDesktopFiles())
-        if (src.eligible)
-            eligible.insert(src.path);
     int failed = 0;
-    for (auto value : QJsonDocument::fromJson(readFile(root() + "autostart.json")).array()) {
-        Entry entry(value);
-        if (!entry.enabled || (entry.id.startsWith('/') && !eligible.contains(entry.id)))
+    for (const Entry &entry : loginEntries()) {
+        if (!entry.enabled)
             continue;
         if (!entry.start()) {
             qWarning() << "Could not start" << entry.name;
@@ -823,7 +853,7 @@ void loginDiscoveryCheck() {
         qFatal("Cannot create XDG test entry");
     refresh();
     auto matches = [&] { return tree->findItems(id, Qt::MatchExactly | Qt::MatchRecursive); };
-    if (matches().size() != 1 || matches().first()->checkState(0) != Qt::Unchecked)
+    if (matches().size() != 1 || matches().first()->checkState(0) != Qt::Checked)
         qFatal("Autostart did not detect new XDG file");
     QFile::remove(path);
     refresh();

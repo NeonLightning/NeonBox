@@ -28,7 +28,7 @@ For a private build run `build/private/install --user` from the checkout root. F
 | NeonBox Run | `neonbox-run` opens a command prompt with executable completion and an Applications menu. |
 | NeonBox Pager | `neonbox-pager` switches workspaces and lists current windows. Click to focus or right-click to move a window to another workspace. |
 | NeonBox Clock | `neonbox-clock` opens an optional floating clock without a task button. Drag it to move, click for the date and right-click for analog mode, time zones and the layer menu. Use `--windowed` for a title bar. |
-| NeonBox Autostart | `neonbox-autostart` selects applications and eligible XDG autostart entries for the next NeonBox login. The selection starts empty and is saved in `~/.config/neonbox/autostart.json`. |
+| NeonBox Autostart | `neonbox-autostart` selects applications and eligible XDG autostart entries for the next NeonBox login. Eligible XDG applications start automatically. Custom entries and opt-outs are saved in `~/.config/neonbox/autostart.json`. |
 | Wallpaper | `neonbox-setbg IMAGE [fit|fill|stretch|original]` or `neonbox-setroot '#073725' '#111111' vertical`. A single color sets a solid background. Other gradient directions include horizontal and diagonal. |
 | Remote | `neonbox-remote list` prints the workspaces and current window IDs. `neonbox-remote workspace 2` switches desktops. Append a window ID to move that window instead. |
 | Configuration | `neonbox-update-configs` backs up settings, updates legacy NeonBox style paths and regenerates the compositor and menu files. |

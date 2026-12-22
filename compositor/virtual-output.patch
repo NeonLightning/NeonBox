@@ -1,0 +1,13 @@
+--- a/src/server.c
++++ b/src/server.c
+@@ -763,3 +763,10 @@
+ 
++	/* Create a named virtual monitor before the panel restores the layout. */
++	const char *virtual_name = getenv("NEONBOX_VIRTUAL_OUTPUT");
++	if (virtual_name && *virtual_name && strlen(virtual_name) <= 63
++			&& !output_from_name(server, virtual_name)) {
++		output_virtual_add(server, virtual_name, NULL);
++	}
++
+ 	/* Potentially set up the initial fallback output */
+ 	output_virtual_update_fallback(server);

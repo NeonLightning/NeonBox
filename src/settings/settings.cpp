@@ -20,6 +20,7 @@ class Settings : public QWidget, public ApplicationFolders {
 
     A profilesList = profiles(), savedPanels = profilesList;
     int idx = -1;
+    QList<QWidget *> barControls;
     Shortcuts shortcuts;
     QComboBox *taskFilter = combo(words("any visible minimized")),
               *taskAlign = combo(words("fill start center end")),
@@ -102,7 +103,7 @@ class Settings : public QWidget, public ApplicationFolders {
               *direction = combo(words("vertical horizontal diagonal")),
               *fit = combo(words("fill fit stretch center"));
     QSpinBox *widthBox = spin(1, 16384, 80), *heightBox = spin(0, 150, 0, " px"),
-             *opacity = spin(0, 100, 0, " %"), *snap = spin(0, 200, c["WindowSnapZone"].toVariant().toInt()),
+             *opacity = spin(0, 100, 0, " %"), *snap = spin(0, 200, c.contains("WindowSnapZone") ? c["WindowSnapZone"].toVariant().toInt() : 12),
              *titleHeight = spin(10, 64, c["height"].toInt(21), " px");
     QCheckBox *enabled = new QCheckBox("Enabled"), *autoHide = new QCheckBox("Auto-hide"),
               *arrows = new QCheckBox("Task arrows"), *workspaceArrows = new QCheckBox("Workspace arrows"),
@@ -123,8 +124,12 @@ class Settings : public QWidget, public ApplicationFolders {
         if (idx < 0 || idx >= profilesList.size())
             return;
         auto b = profilesList.at(idx).toObject();
-        b["screen"] = screen->currentData().toInt();
-        b["output"] = screen->currentData(Qt::UserRole + 1).toString();
+        // A display refresh can temporarily select the first row. Only a user
+        // selection may reassign an existing named toolbar to a different port.
+        if (b["output"].toString().isEmpty()) {
+            b["screen"] = screen->currentData().toInt();
+            b["output"] = screen->currentData(Qt::UserRole + 1).toString();
+        }
         b["enabled"] = enabled->isChecked();
         b["autoHide"] = autoHide->isChecked();
         b["taskArrows"] = arrows->isChecked();
@@ -199,6 +204,13 @@ class Settings : public QWidget, public ApplicationFolders {
     void rebuildBars(int index) {
         QSignalBlocker block(bars);
         bars->clear();
+        for (auto control : barControls)
+            control->setEnabled(!profilesList.isEmpty());
+        if (profilesList.isEmpty()) {
+            idx = -1;
+            bars->setPlaceholderText("No toolbars · choose Add to create one");
+            return;
+        }
         int i = 0;
         for (auto v : profilesList) {
             auto b = v.toObject();
@@ -510,8 +522,6 @@ class Settings : public QWidget, public ApplicationFolders {
                 return;
         }
         store();
-        if (idx < 0)
-            return;
         L names;
         for (int i = 0; i < desks->count(); i++) {
             auto name = desks->item(i)->text().trimmed();
@@ -601,6 +611,15 @@ class Settings : public QWidget, public ApplicationFolders {
                 overrides[k] = qRound(alphas[k]->value() * 2.55);
         setMap(c, "opacity", path, overrides);
         save("commands.json", commands);
+        L empty = list(c["outputsWithoutToolbar"]);
+        for (const auto &entry : savedPanels) {
+            S output = entry.toObject()["output"].toString();
+            if (!output.isEmpty() && !empty.contains(output))
+                empty << output;
+        }
+        for (const auto &entry : profilesList)
+            empty.removeAll(entry.toObject()["output"].toString());
+        c["outputsWithoutToolbar"] = A::fromStringList(empty);
         apply(c, profilesList);
         deleteStyle->setEnabled(false);
         deleteStyle->setToolTip("Apply a different style before deleting the active one.");
@@ -646,7 +665,7 @@ class Settings : public QWidget, public ApplicationFolders {
                                   {"order", A::fromStringList(words("load memory uptime clock"))}});
             rebuildBars(profilesList.size() - 1);
         });
-        push(r, "Duplicate", [this] {
+        barControls << push(r, "Duplicate", [this] {
             store();
             auto b = profilesList.at(idx).toObject();
             b["id"] = uid();
@@ -654,7 +673,7 @@ class Settings : public QWidget, public ApplicationFolders {
             profilesList.append(b);
             rebuildBars(profilesList.size() - 1);
         });
-        push(r, "Rename", [this] {
+        barControls << push(r, "Rename", [this] {
             auto n = QInputDialog::getText(this, "Rename toolbar", "Name");
             if (n.trimmed().isEmpty())
                 return;
@@ -664,15 +683,20 @@ class Settings : public QWidget, public ApplicationFolders {
             profilesList[idx] = b;
             rebuildBars(idx);
         });
-        push(r, "Remove", [this] {
-            if (profilesList.size() < 2) {
-                warn(this, "Disable the last toolbar to hide it.");
-                return;
-            }
+        barControls << push(r, "Remove", [this] {
             profilesList.removeAt(idx);
-            rebuildBars(0);
+            rebuildBars(qMin(idx, int(profilesList.size()) - 1));
         });
         auto toolbarPages = new QTabWidget;
+        barControls << toolbarPages << enabled << autoHide;
+        connect(screen, &QComboBox::activated, this, [this](int row) {
+            if (idx < 0 || idx >= profilesList.size())
+                return;
+            auto b = profilesList.at(idx).toObject();
+            b["screen"] = screen->itemData(row).toInt();
+            b["output"] = screen->itemData(row, Qt::UserRole + 1).toString();
+            profilesList[idx] = b;
+        });
         p->addWidget(toolbarPages, 1);
         p = page(toolbarPages, "Layout");
         auto refreshMonitors = [this] {
@@ -851,7 +875,9 @@ class Settings : public QWidget, public ApplicationFolders {
                           "changes beneath a stationary pointer, such as closing a window.");
         f->addRow("Focus", focus);
         f->addRow(raise);
-        f->addRow("Snap distance", snap);
+        snap->setSpecialValueText("Off");
+        snap->setSuffix(" px");
+        f->addRow("Edge snap distance", snap);
         select(placement, c["placement"].toString());
         select(tabMode, c["tabMode"].toString());
         warp->setChecked(c["warp"].toBool());
@@ -1173,10 +1199,9 @@ class Settings : public QWidget, public ApplicationFolders {
         r->addWidget(status, 1);
         push(r, "Close", [this] { close(); });
         push(r, "Apply changes", [this] { commit(); });
-        if (profilesList.isEmpty())
-            profilesList.append(J{{"screen", 0}});
+
         rebuildBars(
-            qBound(0, args.value(0) == "rules" ? 0 : args.value(1).toInt(), int(profilesList.size() - 1)));
+            qBound(0, args.value(0) == "rules" ? 0 : args.value(1).toInt(), qMax(0, int(profilesList.size()) - 1)));
         connect(bars, &QComboBox::currentIndexChanged, this, [this](int i) {
             store();
             load(i);
@@ -1442,6 +1467,18 @@ void settingsCheck() {
     auto pages = quick.tabs->currentWidget()->findChild<QTabWidget *>();
     if (!pages || pages->tabText(pages->currentIndex()) != "Quicklinks" || quick.idx != 1)
         qFatal("Quicklinks shortcut lost its toolbar");
+    auto offline = quick.profilesList.at(1).toObject();
+    offline["output"] = "offline-test";
+    quick.profilesList[1] = offline;
+    quick.load(1);
+    quick.store();
+    if (quick.profilesList.at(1).toObject()["output"] != "offline-test")
+        qFatal("Toolbar moved after a monitor refresh");
+    quick.profilesList = A{};
+    quick.rebuildBars(-1);
+    quick.store();
+    if (quick.idx != -1 || quick.bars->count())
+        qFatal("Removing the last toolbar failed");
     S active = currentStyle(cfg()), copy = active + " copy";
     if (s.deleteStyle->isEnabled() || !removableStyle(active).isEmpty() ||
         !removableStyle(assetRoot() + "/styles/Signal Green").isEmpty())

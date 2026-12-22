@@ -1282,7 +1282,7 @@ class Shell : public QObject {
             }
             // A newly announced port may be a returning monitor. Wait for the
             // output watcher to resolve it before creating a permanent bar.
-            if (!found && (assignments.isEmpty() || assignments.contains(s->name()) ||
+            if (!found && !list(c["outputsWithoutToolbar"]).contains(slot) && (assignments.isEmpty() || assignments.contains(s->name()) ||
                            !QJsonDocument::fromJson(readFile(root() + "display-history.json"))
                                 .object()
                                 .value("enabled")

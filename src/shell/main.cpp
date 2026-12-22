@@ -831,7 +831,8 @@ void generate(J c) {
     el("raiseOnFocus", c["AutoRaise"] == "true" ? "yes" : "no");
     end();
     start("snapping");
-    el("range", S::number(c["WindowSnapZone"].toVariant().toInt()));
+    el("range", S::number(c.contains("WindowSnapZone") ? c["WindowSnapZone"].toVariant().toInt() : 12));
+    el("topMaximize", "yes");
     el("cornerGuard", S::number(qBound(0, c["cornerGuard"].toInt(), 500)));
     start("overlay");
     el("enabled", c["snapPreview"].toBool(true) ? "yes" : "no");
@@ -1294,7 +1295,7 @@ int main(int argc, char **argv) {
             restoreDisplays(true);
         }
         panel();
-        if (args.contains("--login") && !qEnvironmentVariableIsSet("NEONBOX_REPLACED") && QFile::exists(root() + "autostart.json"))
+        if (args.contains("--login") && !qEnvironmentVariableIsSet("NEONBOX_REPLACED"))
             run(exe(), {"autostart", "--login"});
     } else if (mode == "settings")
         settings(args);

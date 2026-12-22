@@ -107,7 +107,9 @@ if command -v wlrctl >/dev/null && [[ "$XDG_RUNTIME_DIR" == "$temp" && -S "$temp
     mkdir -p "$temp/.config/autostart"
     printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/bin/touch %s/started\n' "$temp" > "$temp/.config/autostart/test.desktop"
     neonbox-autostart --login
-    test ! -f "$temp/started"
+    sleep .3
+    test -f "$temp/started"
+    rm "$temp/started"
     printf '["%s/.config/autostart/test.desktop"]' "$temp" > "$temp/.config/neonbox/autostart.json"
     neonbox-autostart --login
     sleep .3

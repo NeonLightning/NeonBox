@@ -802,9 +802,9 @@ int displayLayout() {
     row->addWidget(y);
     row->addStretch();
     auto advanced = line(layout);
-    auto primary = new QCheckBox("Preferred for new windows");
-    primary->setToolTip("Use this monitor for new windows unless an application or rule chooses another. "
-                        "Uncheck to follow the pointer.");
+    auto primary = new QCheckBox("Primary display");
+    primary->setToolTip("Show notifications and open new windows here unless an application or rule chooses another. "
+                        "Uncheck to let new windows follow the pointer.");
     auto signalInfo = new QLabel;
     signalInfo->setWordWrap(true);
     layout->addWidget(signalInfo);

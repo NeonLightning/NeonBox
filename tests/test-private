@@ -36,7 +36,18 @@ export XDG_STATE_HOME="$d/.local/state" XDG_CACHE_HOME="$d/.cache"
 export HOME="$d" XDG_RUNTIME_DIR="$d" XDG_CONFIG_HOME="$d/.config" XDG_CONFIG_DIRS="$d/.config"
 export XDG_DATA_HOME="$d/.local/share" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman
 export GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/no-system"
-mkdir -p "$XDG_CONFIG_HOME/neonbox"
+mkdir -p "$XDG_CONFIG_HOME/neonbox" "$XDG_CONFIG_HOME/autostart" "$HOME/system/autostart"
+export XDG_CONFIG_DIRS="$HOME/system"
+startup() {
+    printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/bin/touch %s/%s\n%s\n' \
+        "$HOME" "$2" "$3" > "$1/autostart/$2.desktop"
+}
+startup "$XDG_CONFIG_HOME" started 'OnlyShowIn=NeonBox;'
+startup "$HOME/system" hidden ''
+startup "$XDG_CONFIG_HOME" hidden 'Hidden=true'
+startup "$XDG_CONFIG_HOME" disabled 'X-GNOME-Autostart-enabled=false'
+startup "$XDG_CONFIG_HOME" other 'NotShowIn=NeonBox;'
+
 echo '{"followFluxbox":true,"clipEnabled":true}' > "$XDG_CONFIG_HOME/neonbox/settings.json"
 dbus-run-session bash -se <<'TEST'
 set -o pipefail
@@ -52,6 +63,15 @@ export XDG_CURRENT_DESKTOP=NeonBox:wlroots PATH="$PWD/bin:$PATH"
 qt=./build/neonbox-qt
 for i in {1..100};do test -f "$HOME/.config/neonbox/panel.pid" && break;sleep .15;done
 test -S "$HOME/wayland-0"
+for i in {1..40}; do [[ -f "$HOME/started" ]] && break; sleep .1; done
+test -f "$HOME/started"
+rm "$HOME/started"
+printf '[{"id":"%s/autostart/started.desktop","enabled":false}]' "$XDG_CONFIG_HOME" > "$XDG_CONFIG_HOME/neonbox/autostart.json"
+"$qt" autostart --login
+sleep .3
+for file in started hidden disabled other; do test ! -e "$HOME/$file"; done
+rm "$XDG_CONFIG_HOME/neonbox/autostart.json"
+echo 'XDG login discovery, desktop exclusions and disabled overrides passed'
 "$qt" outputs --verify-headless > "$HOME/outputs"
 grep HEADLESS-1 "$HOME/outputs"
 grep HEADLESS-2 "$HOME/outputs"
