@@ -993,6 +993,9 @@ static void reload() {
 void apply(J c, A p) {
     save("settings.json", c);
     save("panels.json", p);
+    refreshDesktopStyle(c);
+}
+void refreshDesktopStyle(J c) {
     generate(c);
     appearance(c);
     reload();
@@ -1205,9 +1208,7 @@ int main(int argc, char **argv) {
         config["style"] = path;
         if (!writeFile(root() + "settings.json", QJsonDocument(config).toJson()))
             return 1;
-        generate(config);
-        appearance(config);
-        reload();
+        refreshDesktopStyle(config);
         return 0;
     }
     if (mode == "magnify") {

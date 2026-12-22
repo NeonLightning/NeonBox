@@ -263,6 +263,8 @@ QImage Theme::button(S k, bool active, bool hover, int n) const {
     S key = "window.button." + state;
     QImage img;
     if (get("neonbox." + key + ".generated") != "1") {
+        if (hover && get(resource(k, active, true) + ".pixmap").isEmpty())
+            return button(k, active, false, n);
         img = image(resource(k, active, hover), sz);
         if (img.isNull() && k.endsWith("_toggled"))
             img = image(resource(k.section('_', 0, 0), active, hover), sz);

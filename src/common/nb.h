@@ -104,6 +104,7 @@ inline void save(S f, J j) {
 void run(S cmd, L args = {});
 bool sendCmd(S action, int id = 0, int n = 0, int fd = -1);
 void generate(J c);
+void refreshDesktopStyle(J c);
 void apply(J c, A p);
 struct App {
     S id, name, icon;

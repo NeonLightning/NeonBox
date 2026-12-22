@@ -163,6 +163,41 @@ void editorChecks() {
                       out.contains("neonbox.menu.disabled: #445566") &&
                       !QImage(themeDir() + "nb-menu-submenu.png").isNull(),
                   "theme details installed and compiled");
+            // Overwriting the current theme must refresh the compositor even with
+            // "Apply after install" off. Exercise both directions of the switch.
+            e.activate->setChecked(false);
+            auto overwriteActive = [&] {
+                QTimer::singleShot(0, [] {
+                    if (auto dlg = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                        dlg->button(QMessageBox::Yes)->click();
+                });
+                e.overwrite->click();
+                check(cfg() == c && e.note->text().startsWith("Installed and applied"),
+                      "refresh active style without changing settings");
+            };
+            e.generated["window.button.focus"]->click();
+            e.setGenerated("window.button.unfocus", false);
+            e.theme.keys["window.maximize.toggled.hover.pixmap"] = "";
+            for (auto key : words("window.close.hover window.close.unfocus window.close.unfocus.hover "
+                                  "window.maximize.toggled"))
+                e.theme.keys[key + ".pixmap"] = "custom.png";
+            overwriteActive();
+            Theme reopened(currentStyle(c));
+            for (auto file : words("close-active close_hover-active close-inactive close_hover-inactive "
+                                   "max_toggled-active"))
+                check(QImage(themeDir() + file + ".png").pixelColor(0, 0) == QColor("#990099"),
+                      "compiled button image after overwrite");
+            check(reopened.get("neonbox.window.button.focus.generated") == "0" &&
+                      reopened.button("max_toggled", true, true, 16).pixelColor(0, 0) == QColor("#990099"),
+                  "saved toggle icon and hover fallback");
+            e.generated["window.button.focus"]->click();
+            e.generated["window.button.unfocus"]->click();
+            overwriteActive();
+            check(QImage(themeDir() + "close-active.png").pixelColor(0, 0) == QColor("#344556") &&
+                      Theme(currentStyle(c)).get("neonbox.window.button.unfocus.generated") == "1",
+                  "generated icons restored on overwrite");
+            qInfo() << "Active theme button icons, hover, toggles and generated states passed";
+            e.activate->setChecked(true);
             t.keys["neonbox.window.button.focus.generated"] = "0";
             check(t.button("close", true, false, 16).pixelColor(0, 0) == QColor("#990099"),
                   "restore custom icon");
@@ -191,8 +226,9 @@ void editorChecks() {
         check(e.source.endsWith(" copy"), "install only selects copy");
         QTimer::singleShot(0, [] {
             if (auto dlg = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
-                dlg->done(QMessageBox::Yes);
+                dlg->button(QMessageBox::Yes)->click();
         });
+        e.note->clear();
         e.overwrite->click();
         check(e.note->text().startsWith("Installed"), "overwrite");
         qInfo() << kind << "install, activation, install only and overwrite passed";

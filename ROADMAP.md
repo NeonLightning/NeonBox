@@ -6,6 +6,8 @@ Build a dedicated Wayland dock for independently configurable widgets and applic
 
 ## CachyOS session fixes after v0.1.0
 
+Local Arch revision 9 refreshes decorations when Theme Maker overwrites the active personal theme. Button previews reflect generated icons, custom artwork and hover fallback.
+
 Local Arch revision 8 keeps GTK and Qt preferences global by default. Themes → Style and applications can restore independent choices per desktop theme. Existing associations are preserved.
 
 Local Arch revision 7 adds independent edge gaps per display in Windows settings. It also preserves client maximize requests sent during fullscreen so Qt windows can return to the reserved work area. Fixed toolbars still support reserving space, overlaying windows or sitting behind them. Monitoring widgets remain available on ordinary toolbars.
