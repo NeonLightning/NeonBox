@@ -1,8 +1,12 @@
 # NeonBox work order
 
+## Next step — implement the Slit
+
+Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
+
 ## CachyOS session fixes after v0.1.0
 
-Local Arch revision 6 exposes Slit controls and lets each fixed panel reserve space, overlay windows or sit behind them.
+Local Arch revision 7 adds independent edge gaps per display in Windows settings. It also preserves client maximize requests sent during fullscreen so Qt windows can return to the reserved work area. Fixed toolbars still support reserving space, overlaying windows or sitting behind them. Monitoring widgets remain available on ordinary toolbars.
 
 Local Arch revision 5 sizes horizontal and vertical trays from visible icons, including applications that register after login.
 

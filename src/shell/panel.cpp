@@ -17,7 +17,7 @@ class Surface : public QWidget {
     }
     S outputName() const { return target ? target->name() : S(); }
     void showLayer(bool bg, bool top = false, int left = 0, int right = 0, bool overlay = false,
-                   bool vertical = false, bool below = false) {
+                   bool vertical = false, bool below = false, bool fullArea = false) {
         create();
         windowHandle()->setScreen(target);
         auto l = Layer::get(windowHandle());
@@ -33,11 +33,35 @@ class Surface : public QWidget {
             anchors |= Layer::AnchorTop;
         l->setAnchors(anchors);
         l->setMargins(vertical ? QMargins(0, left, 0, right) : QMargins(left, 0, right, 0));
-        l->setExclusiveZone(bg ? -1 : overlay ? 0 : vertical ? width() : height());
+        l->setExclusiveZone(bg || fullArea ? -1 : overlay ? 0 : vertical ? width() : height());
         if (!bg && !overlay)
             l->setExclusiveEdge(edge);
         show();
     }
+};
+// One transparent, input-free layer surface reserves an edge without
+// drawing a panel or intercepting clicks on the exposed wallpaper.
+class EdgeGap : public Surface {
+  public:
+    EdgeGap(QScreen *screen, S side, int pixels) : Surface(screen), amount(pixels) {
+        setWindowFlag(Qt::WindowTransparentForInput);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setFixedSize(1, 1);
+        create();
+        windowHandle()->setScreen(screen);
+        auto layer = Layer::get(windowHandle());
+        auto edge = side == "top" ? Layer::AnchorTop : side == "bottom" ? Layer::AnchorBottom
+                  : side == "left" ? Layer::AnchorLeft : Layer::AnchorRight;
+        layer->setScope("neonbox-edge-gap");
+        layer->setScreenConfiguration(Layer::ScreenFromQWindow);
+        layer->setLayer(Layer::LayerBottom);
+        layer->setKeyboardInteractivity(Layer::KeyboardInteractivityNone);
+        layer->setAnchors(edge);
+        layer->setExclusiveEdge(edge);
+        layer->setExclusiveZone(pixels);
+        show();
+    }
+    const int amount;
 };
 class Backdrop : public Surface {
     QImage bg;
@@ -916,7 +940,8 @@ class Bar : public Surface {
         }
         const bool below = !autoHide && profile["windowMode"] == "below";
         const bool overlay = autoHide || below || profile["windowMode"] == "above";
-        showLayer(false, top, left, space - left, overlay, vertical, below);
+        showLayer(false, top, left, space - left, overlay, vertical, below,
+                  overlay && profile["hasEdgeGaps"].toBool());
         if (autoHide)
             windowHandle()->installEventFilter(this);
     }
@@ -1147,6 +1172,7 @@ class Shell : public QObject {
     QList<Bar *> bars;
     QMap<int, QList<int>> taskOrders;
     QList<Backdrop *> walls;
+    QMap<QPair<QScreen *, S>, EdgeGap *> reservations;
     QByteArray stamp;
     int fd;
     QTimer clockTimer, sessionWrite;
@@ -1168,6 +1194,7 @@ class Shell : public QObject {
     QTimer restoreDeadline;
     void rebuild() {
         auto previousBars = std::exchange(bars, {});
+        auto oldGaps = std::exchange(reservations, {});
         int reused = 0;
         auto stale = std::exchange(walls, {});
         auto c = cfg();
@@ -1232,6 +1259,7 @@ class Shell : public QObject {
                 }))
                 continue;
             auto slot = assignments.value(s->name()).toString(s->name());
+            auto gap = c["edgeGaps"].toObject().value(slot).toObject();
             J background = c["backgrounds"].toObject().value(slot).toObject(opts);
             auto old = std::find_if(stale.begin(), stale.end(),
                                     [&](Backdrop *b) { return b->matches(s, background); });
@@ -1257,6 +1285,7 @@ class Shell : public QObject {
                 found = true;
                 if (v["enabled"].toBool(true)) {
                     v["mirrors"] = mirrors;
+                    v["hasEdgeGaps"] = !gap.isEmpty();
                     // Stacked layer surfaces must keep their creation order.
                     J signature{{"style", appearance},
                                 {"profile", v},
@@ -1300,7 +1329,36 @@ class Shell : public QObject {
                 bars << new Bar(s, c, v, p.size() - 1, taskOrders[p.size() - 1]);
                 save("panels.json", p);
             }
+            // Clamp again on mode changes and account for fixed toolbar space.
+            QSize remaining = s->size() - QSize(160, 120);
+            for (auto bar : bars) {
+                if (bar->screen() != s)
+                    continue;
+                auto b = bar->signature["profile"].toObject();
+                if (b["autoHide"].toBool() || b["windowMode"] == "above" || b["windowMode"] == "below")
+                    continue;
+                if (b["edge"] == "left" || b["edge"] == "right")
+                    remaining.rwidth() -= bar->width();
+                else
+                    remaining.rheight() -= bar->height();
+            }
+            for (auto side : words("left right top bottom")) {
+                int &available = (side == "left" || side == "right") ? remaining.rwidth() : remaining.rheight();
+                int pixels = qMin(available, gap[side].toInt());
+                if (pixels <= 0)
+                    continue;
+                available -= pixels;
+                auto key = qMakePair(s, side);
+                auto oldGap = oldGaps.take(key);
+                if (oldGap && oldGap->amount == pixels && oldGap->outputName() == s->name())
+                    reservations[key] = oldGap;
+                else {
+                    delete oldGap;
+                    reservations[key] = new EdgeGap(s, side, pixels);
+                }
+            }
         }
+        qDeleteAll(oldGaps);
         qDeleteAll(previousBars);
         qDeleteAll(stale);
         updateClocks();

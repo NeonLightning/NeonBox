@@ -8,6 +8,11 @@ trap 'kill -TERM -- "-$pid" 2>/dev/null || :; wait "$pid" || :;sleep 1;rm -rf --
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
 export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_DATA_HOME=$d/.local/share XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system GSETTINGS_BACKEND=memory
+if [[ ${NEONBOX_TEST_EDGE_GAPS:-0} == 1 ]]; then
+    mkdir -p "$XDG_CONFIG_HOME/neonbox"
+    echo '{"edgeGaps":{"HEADLESS-1":{"left":51,"top":60,"bottom":33,"right":99},"HEADLESS-2":{"left":51,"top":60,"bottom":33,"right":99}}}' >"$XDG_CONFIG_HOME/neonbox/settings.json"
+    echo '[{"screen":0,"edge":"bottom","width":100,"height":30,"order":["clock"]},{"screen":1,"edge":"bottom","width":100,"height":30,"order":["clock"]}]' >"$XDG_CONFIG_HOME/neonbox/panels.json"
+fi
 setsid native/session >"$d/log" 2>&1 & pid=$!
 for i in {1..100};do test ! -s "$d/.config/neonbox/panel.pid" || break;sleep .15;done
 export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland
@@ -80,6 +85,8 @@ w.close()
 w = window()
 w.showMaximized()
 check('Normal maximize', False)
+if os.getenv('NEONBOX_TEST_EDGE_GAPS') == '1':
+    assert w.width() == screen.width()-150 and w.height() == screen.height()-123, w.size()
 w.close()
 w = window('force')
 w.showMaximized()

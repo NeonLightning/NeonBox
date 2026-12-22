@@ -44,7 +44,7 @@ Keep workloads separate when comparing timings. These tests cover software rende
 | `test-user-install` | Unprivileged installation and launcher paths containing spaces |
 | `test-doctor` | Missing binary and library guidance using a mock installation |
 | `test-renderer` | Software rendering fallback and explicit renderer choice |
-| `test-borderless` | Fullscreen edges on two outputs with a PyQt6 Wayland client |
+| `test-borderless` | Fullscreen edges on two outputs with a PyQt6 Wayland client. Set `NEONBOX_TEST_EDGE_GAPS=1` to include four edge gaps and a fixed toolbar on each output. |
 | `test-choosers` | File and application choosers with Xvfb, xdotool and Python D-Bus |
 | `test-associations` | Default programs and custom file extensions |
 | `test-profile-writes` | Network helper in a disposable filesystem with bubblewrap |

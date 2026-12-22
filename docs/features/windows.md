@@ -25,3 +25,9 @@ Name or add desktops in **Settings → Workspaces**. Use `neonbox-pager` to see 
 Source files include [src/settings/settings.cpp](../../src/settings/settings.cpp), [src/shell/main.cpp](../../src/shell/main.cpp), [src/shell/utilities.cpp](../../src/shell/utilities.cpp).
 
 Related checks include [test-features](../../tests/test-features), [test-syntax](../../tests/test-syntax). See the [test guide](../../tests/README.md) for dependencies and scope.
+
+## Edge gaps
+
+Open **Settings → Windows → Edge gaps**. Select a screen, set any combination of top, right, bottom and left gaps in logical pixels, then choose **Apply changes**. The highlighted rectangle previews the area inside the gaps before toolbar reservations. Use **Clear gaps on this screen** to reset all four edges on that monitor.
+
+Maximized and tiled windows respect the gaps and any space reserved by fixed toolbars. A 40-pixel bottom gap and a 30-pixel fixed bottom toolbar leave 70 pixels clear. Fullscreen windows, including detected borderless fullscreen games, can use the entire display. A frameless window that is simply maximized still respects the gaps. Floating windows can still move through the gaps. On smaller resolutions, NeonBox limits gaps to leave room for applications.

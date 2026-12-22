@@ -189,6 +189,6 @@ NeonBox runs its own Wayland session. It reads selected Fluxbox configuration fo
 | Resources and focus | Only the resources listed above are accepted. ClickToFocus, MouseFocus, SloppyFocus and StrictMouseFocus map to the three policies in Settings → Windows. |
 | Window identity | Native Wayland rules can use the application ID and title. X11 class, instance and role information is only available when supplied by an XWayland client. Screen is 0. Use Head or Output for individual monitors. |
 | Restart | Bare Restart reloads configuration and relaunches the shell while keeping applications connected. Restart neonbox launches a fresh NeonBox compositor. Arbitrary window manager paths are unsupported. |
-| Decorations and Slit | NeonBox approximates decoration masks and provides its own Slit widgets. Legacy embedded X11 dockapps and exact X11 event-mask behavior remain unsupported. |
+| Decorations and Slit | NeonBox approximates decoration masks. The dedicated Slit is [planned](../ROADMAP.md). Legacy embedded X11 dockapps and exact X11 event-mask behavior remain unsupported. |
 
 Compare the upstream [Fluxbox resource reference](https://manpages.debian.org/bookworm/fluxbox/fluxbox.1.en.html) and [command reference](https://manpages.debian.org/bookworm/fluxbox/fluxbox-keys.5.en.html). For a specific configuration, review skipped lines in the shortcut importer and run `./tests/run syntax fluxbox` with the source-test prerequisites.

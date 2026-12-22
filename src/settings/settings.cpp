@@ -23,20 +23,68 @@ class Settings : public QWidget, public ApplicationFolders {
     QList<QWidget *> barControls;
     QTabWidget *toolbarPages = new QTabWidget;
     QComboBox *windowMode = combo({"reserve", "above", "below"});
-    QLabel *slitHint = new QLabel;
-    QPushButton *addSlit = nullptr;
-    bool isSlit() const {
-        if (idx < 0 || idx >= profilesList.size())
-            return false;
-        auto b = profilesList.at(idx).toObject();
-        return b["kind"] == "slit" || (!b.contains("kind") && b["name"] == "Slit");
-    }
-    void showSlitLocation() {
-        if (!isSlit())
+    QComboBox *gapScreen = combo();
+    QMap<S, QSpinBox *> gaps;
+    QLabel *gapPreview = new QLabel;
+    void drawGaps() {
+        auto size = gapScreen->currentData(Qt::UserRole + 1).toSize();
+        if (size.isEmpty())
             return;
-        slitHint->setText("Slit · " + screen->currentText() + " · " + edge->currentText() +
-                          " edge · " + align->currentText() +
-                          ". Choose widgets below, then click Apply changes.");
+        auto values = c["edgeGaps"].toObject().value(val(gapScreen)).toObject();
+        for (auto it = gaps.begin(); it != gaps.end(); ++it) {
+            QSignalBlocker block(it.value());
+            it.value()->setValue(values[it.key()].toInt());
+        }
+        auto area = size.scaled(370, 150, Qt::KeepAspectRatio);
+        auto inner = QRect(QPoint(), size).adjusted(gaps["left"]->value(), gaps["top"]->value(),
+                                                     -gaps["right"]->value(), -gaps["bottom"]->value());
+        QPixmap image(area);
+        image.fill(palette().mid().color());
+        QPainter painter(&image);
+        painter.scale(double(area.width()) / size.width(), double(area.height()) / size.height());
+        if (!inner.isEmpty())
+            painter.fillRect(inner, palette().highlight());
+        painter.end();
+        gapPreview->setPixmap(image);
+    }
+    void editGaps(QVBoxLayout *page) {
+        auto note = new QLabel("Keep maximized and tiled windows away from these edges. "
+                               "Gaps add to reserved toolbar space. Fullscreen ignores them.");
+        note->setWordWrap(true);
+        page->addWidget(note);
+        auto f = form(page);
+        f->addRow("Screen", gapScreen);
+        for (auto side : words("top right bottom left")) {
+            auto field = spin(0, 16384, 0, " px");
+            field->setSpecialValueText("No gap");
+            gaps[side] = field;
+            f->addRow(titleCase(side), field);
+            connect(field, &QSpinBox::valueChanged, this, [this, side](int amount) {
+                S slot = val(gapScreen);
+                if (slot.isEmpty())
+                    return;
+                auto map = c["edgeGaps"].toObject();
+                auto current = map[slot].toObject();
+                if (amount)
+                    current[side] = amount;
+                else
+                    current.remove(side);
+                if (current.isEmpty())
+                    map.remove(slot);
+                else
+                    map[slot] = current;
+                c["edgeGaps"] = map;
+                drawGaps();
+            });
+        }
+        push(page, "Clear gaps on this screen", [this] {
+            for (auto field : gaps)
+                field->setValue(0);
+        });
+        gapPreview->setAlignment(Qt::AlignCenter);
+        page->addWidget(gapPreview, 1);
+        connect(gapScreen, &QComboBox::currentIndexChanged, this, [this] { drawGaps(); });
+        drawGaps();
     }
     Shortcuts shortcuts;
     QComboBox *taskFilter = combo(words("any visible minimized")),
@@ -150,8 +198,6 @@ class Settings : public QWidget, public ApplicationFolders {
         b["enabled"] = enabled->isChecked();
         b["autoHide"] = autoHide->isChecked();
         b["windowMode"] = val(windowMode);
-        if (isSlit())
-            b["kind"] = "slit";
         b["taskArrows"] = arrows->isChecked();
         b["workspaceArrows"] = workspaceArrows->isChecked();
         b["width"] = widthBox->value();
@@ -190,11 +236,6 @@ class Settings : public QWidget, public ApplicationFolders {
         if (i < 0 || i >= profilesList.size())
             return;
         idx = i;
-        const bool slit = isSlit();
-        toolbarPages->setTabText(0, slit ? "Slit" : "Layout");
-        slitHint->setVisible(slit);
-        if (slit)
-            toolbarPages->setCurrentIndex(0);
         auto b = profilesList.at(i).toObject();
         S output = b["output"].toString();
         int match = output.isEmpty() ? screen->findData(b["screen"].toInt())
@@ -224,7 +265,6 @@ class Settings : public QWidget, public ApplicationFolders {
         select(taskAlign, b["taskAlign"].toString());
         taskSize->setValue(b["taskSize"].toInt(150));
         allDesktops->setChecked(b["allDesktops"].toBool());
-        showSlitLocation();
         order.load(list(b["order"], parts()));
         task.load(list(b["taskMenu"], ::actions()));
         pins->clear();
@@ -544,6 +584,16 @@ class Settings : public QWidget, public ApplicationFolders {
         for (auto output : wallOverrides.keys())
             if (emptyFolders(wallOverrides.value(output).toObject()))
                 return warn(this, "Add a wallpaper folder for " + output + " or use the default wallpaper.");
+        for (int i = 0; i < gapScreen->count(); ++i) {
+            auto size = gapScreen->itemData(i, Qt::UserRole + 1).toSize();
+            auto v = c["edgeGaps"].toObject().value(gapScreen->itemData(i).toString()).toObject();
+            if (v.isEmpty())
+                continue;
+            if (v["left"].toInt() + v["right"].toInt() > qMax(0, size.width() - 160) ||
+                v["top"].toInt() + v["bottom"].toInt() > qMax(0, size.height() - 120))
+                return warn(this, "Reduce the edge gaps on " + gapScreen->itemText(i) +
+                                  " to leave at least 160 × 120 pixels.");
+        }
         auto live = profiles();
         if (live != savedPanels) {
             if (!confirm(
@@ -682,22 +732,6 @@ class Settings : public QWidget, public ApplicationFolders {
             profilesList.append(b);
             rebuildBars(profilesList.size() - 1);
         });
-        addSlit = push(r, "Add Slit", [this] {
-            store();
-            profilesList.append(J{{"screen", screen->currentData().toInt()},
-                                  {"output", screen->currentData(Qt::UserRole + 1).toString()},
-                                  {"id", uid()},
-                                  {"width", 65},
-                                  {"unit", "%"},
-                                  {"edge", "right"},
-                                  {"height", 30},
-                                  {"name", "Slit"},
-                                  {"kind", "slit"},
-                                  {"align", "center"},
-                                  {"clockFormat", "HH:mm:ss"},
-                                  {"order", A::fromStringList(words("load memory uptime clock"))}});
-            rebuildBars(profilesList.size() - 1);
-        });
         barControls << push(r, "Duplicate", [this] {
             store();
             auto b = profilesList.at(idx).toObject();
@@ -731,13 +765,15 @@ class Settings : public QWidget, public ApplicationFolders {
         });
         p->addWidget(toolbarPages, 1);
         p = page(toolbarPages, "Layout");
-        slitHint->setWordWrap(true);
-        slitHint->hide();
-        p->addWidget(slitHint);
-        for (auto box : {screen, edge, align})
-            connect(box, &QComboBox::currentIndexChanged, this, [this] { showSlitLocation(); });
         auto refreshMonitors = [this] {
-            QSignalBlocker barBlock(screen), wallBlock(wallScreen);
+            QSignalBlocker barBlock(screen), wallBlock(wallScreen), gapBlock(gapScreen);
+            auto routing = QJsonDocument::fromJson(readFile(root() + "display-live.json")).object();
+            auto assignments = routing["assignments"].toObject();
+            S primary = routing["primary"].toString();
+            S gapSlot = val(gapScreen);
+            if (gapSlot.isEmpty())
+                gapSlot = assignments.value(primary).toString(primary);
+            gapScreen->clear();
             auto selected = screen->currentData(Qt::UserRole + 1).toString();
             auto selectedWall = val(wallScreen);
             auto selectedIndex = screen->currentData().toInt();
@@ -745,15 +781,13 @@ class Settings : public QWidget, public ApplicationFolders {
             wallScreen->clear();
             wallScreen->addItem("Default for all monitors", S());
             int n = 0;
-            auto assignments = QJsonDocument::fromJson(readFile(root() + "display-live.json"))
-                                   .object()
-                                   .value("assignments")
-                                   .toObject();
             for (auto s : qApp->screens()) {
                 auto slot = assignments.value(s->name()).toString(s->name());
                 screen->addItem(S::number(n + 1) + " · " + s->name(), n);
                 screen->setItemData(n, slot, Qt::UserRole + 1);
                 wallScreen->addItem(s->name(), slot);
+                gapScreen->addItem(s->name() + S(" · %1 × %2").arg(s->size().width()).arg(s->size().height()), slot);
+                gapScreen->setItemData(n, s->size(), Qt::UserRole + 1);
                 n++;
             }
             for (auto b : profilesList)
@@ -781,6 +815,9 @@ class Settings : public QWidget, public ApplicationFolders {
                 if (!output.isEmpty() && wallScreen->findData(output) < 0)
                     wallScreen->addItem(output + " (offline)", output);
             select(wallScreen, selectedWall);
+            select(gapScreen, gapSlot);
+            if (!gaps.isEmpty())
+                drawGaps();
         };
         refreshMonitors();
         connect(qApp, &QGuiApplication::screenAdded, this,
@@ -1013,6 +1050,8 @@ class Settings : public QWidget, public ApplicationFolders {
                                      "to focus or press Esc to cancel.");
         helpSwitch->setWordWrap(true);
         switchPage->addWidget(helpSwitch);
+        auto gapPage = page(windowTabs, "Edge gaps");
+        editGaps(gapPage);
         auto zonePage = page(windowTabs, "Snap zones");
         auto zoneForm = form(zonePage);
         auto preset = combo();
@@ -1413,6 +1452,10 @@ class Settings : public QWidget, public ApplicationFolders {
             tabs->setCurrentWidget(keysPage->parentWidget());
             inputTabs->setCurrentWidget(categories->parentWidget());
         }
+        if (target == "gaps") {
+            tabs->setCurrentWidget(windowsPage);
+            windowTabs->setCurrentWidget(gapPage->parentWidget());
+        }
         if (target == "zones") {
             tabs->setCurrentWidget(windowsPage);
             windowTabs->setCurrentWidget(zonePage->parentWidget());
@@ -1536,21 +1579,16 @@ void settingsCheck() {
     quick.store();
     if (quick.idx != -1 || quick.bars->count())
         qFatal("Removing the last toolbar failed");
-    quick.addSlit->click();
-    if (!quick.isSlit() || quick.toolbarPages->currentIndex() != 0 || quick.slitHint->isHidden() ||
-        val(quick.edge) != "right" || quick.widthBox->value() != 65 || quick.heightBox->value() != 30 ||
-        quick.order.get() != A{"load", "memory", "uptime", "clock"})
-        qFatal("Slit controls or defaults missing");
-    select(quick.windowMode, "below");
-    quick.order.load({"memory", "clock"});
-    quick.widthBox->setValue(55);
-    quick.heightBox->setValue(42);
-    quick.store();
-    quick.load(0);
-    if (val(quick.windowMode) != "below" || quick.widthBox->value() != 55 ||
-        quick.heightBox->value() != 42 || quick.order.get() != A{"memory", "clock"})
-        qFatal("Slit settings did not round-trip");
-    qInfo() << "Slit size, widgets and window behavior passed";
+    if (quick.gapScreen->count() > 1) {
+        quick.gapScreen->setCurrentIndex(0);
+        quick.gaps["left"]->setValue(77);
+        quick.gapScreen->setCurrentIndex(1);
+        quick.gaps["left"]->setValue(19);
+        quick.gapScreen->setCurrentIndex(0);
+        if (quick.gaps["left"]->value() != 77)
+            qFatal("Edge gaps leaked between screens");
+        qInfo() << "Independent screen edge gaps passed";
+    }
     S active = currentStyle(cfg()), copy = active + " copy";
     if (s.deleteStyle->isEnabled() || !removableStyle(active).isEmpty() ||
         !removableStyle(assetRoot() + "/styles/Signal Green").isEmpty())

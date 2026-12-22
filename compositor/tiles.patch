@@ -88,7 +88,13 @@ diff -rU0 a/src/view.c b/src/view.c
 -	return dst;
 -}
 +#include "tiles.inc"
-@@ -2197,0 +2160,8 @@
+@@ -2202,3 +2164,11 @@
+-	view->tiled = edge;
+-	view_notify_tiled(view);
+-	view_apply_tiled_geometry(view);
++	view->tiled = edge;
++	view_notify_tiled(view);
++	view_apply_tiled_geometry(view);
 +	/* A newly tiled client may need more than half of the usable area. */
 +	struct view *peer, *tmp;
 +	wl_list_for_each_safe(peer, tmp, &view->server->views, link) {

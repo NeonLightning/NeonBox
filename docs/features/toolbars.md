@@ -14,13 +14,9 @@ Removing the last toolbar from a display leaves it empty across reloads and reco
 4. Select the copy, assign the TV, set **Show tasks from → This screen** and remove any sections you only want on the main bar. Apply changes.
 5. Move a window between screens. It should stay on the main task list and appear on the TV list only while on the TV.
 
-## Configure a Slit
+## Monitoring widgets
 
-In **Settings → Toolbar**, select a toolbar on the desired monitor and click **Add Slit**. The first subtab changes to **Slit**. The default is a centered strip on the right edge, 65% of the monitor height and 30 pixels thick. To edit it later, select the Slit in the toolbar list or right-click one of its system indicators.
-
-* Choose **Screen** and **Position**. Side panels use **Length** and **Thickness**. Top and bottom panels use **Width** and **Height**. Set length in pixels or percent. The theme font and borders determine the minimum thickness.
-* Use **Add →** and **← Remove** to choose widgets, then drag the visible entries into order. The defaults are one-minute system load, memory usage, uptime and a clock. Change its format in **Tray and clock**. Legacy X11 dockapps cannot be embedded.
-* Choose **Window behavior** and click **Apply changes** to display the Slit. Each Slit has independent settings.
+Use the toolbar layout to add system load, memory usage, uptime and a clock to any toolbar. Use **Windows → Edge gaps** to [reserve empty space](windows.md#edge-gaps) without creating another toolbar.
 
 ## Space for maximized windows
 

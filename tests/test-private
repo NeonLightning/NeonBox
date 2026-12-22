@@ -156,6 +156,45 @@ for left, right in ((a, b), (b, a)):
     assert boxes[a][2] >= 790 and x + width <= rx and y == ry, boxes
     assert rx + rw - x <= wide.screen().size().width(), boxes
 print("Opposite tiles share the divider and respect minimum widths")
+
+import json, os
+from pathlib import Path
+from PyQt6.QtCore import Qt
+cfg = Path(os.environ["XDG_CONFIG_HOME"]) / "neonbox"
+original = (cfg / "settings.json").read_bytes()
+def apply_settings(data):
+    (cfg / "settings.json").write_bytes(data)
+    (cfg / "refresh").write_text(os.urandom(10).hex())
+    QTest.qWait(700)
+before = set(geometry())
+probe = QWidget(None, Qt.WindowType.FramelessWindowHint)
+probe.showMaximized()
+QTest.qWait(400)
+wid, = set(geometry()) - before
+x, y, width, height = geometry()[wid]
+screen = probe.screen()
+config = json.loads(original)
+config["edgeGaps"] = {screen.name(): {"left": 51, "top": 60, "bottom": 33, "right": 99}}
+try:
+    apply_settings(json.dumps(config).encode())
+    expected = (x + 51, y + 60, width - 150, height - 93)
+    assert geometry()[wid] == expected, (expected, geometry())
+    remote("full", wid)
+    QTest.qWait(400)
+    assert geometry()[wid] == screen.geometry().getRect(), geometry()
+    remote("full", wid)
+    QTest.qWait(400)
+    assert geometry()[wid] == expected, geometry()
+    probe.showFullScreen()
+    QTest.qWait(400)
+    assert geometry()[wid] == screen.geometry().getRect(), geometry()
+    probe.showMaximized()
+    QTest.qWait(400)
+    assert geometry()[wid] == expected, geometry()
+finally:
+    apply_settings(original)
+assert geometry()[wid] == (x, y, width, height), geometry()
+print("Four edge gaps, fullscreen and live reset passed")
 TILES
 fi
 for tool in 'control disks' 'control accessibility' 'magnify';do
