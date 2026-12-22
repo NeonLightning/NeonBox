@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Check Markdown links and code fences in the source and installed guides."""
+from pathlib import Path
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+root = Path(__file__).resolve().parents[1]
+files = sorted(root.glob("*.md"))
+for folder in ("docs", "licenses", "packaging", "tests"):
+    files.extend(sorted((root / folder).rglob("*.md")))
+
+errors = []
+count = 0
+for path in files:
+    fenced = False
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        for link in re.findall(r"\]\(([^)]+)\)", line):
+            url = urlsplit(link)
+            if url.scheme or url.netloc:
+                continue
+            count += 1
+            target = (path.parent / unquote(url.path)).resolve() if url.path else path
+            valid = target.is_relative_to(root) and target.exists()
+            if valid and url.fragment:
+                headings = re.findall(r"^#+ (.+)$", target.read_text(), re.M) if target.is_file() else []
+                valid = unquote(url.fragment) in {
+                    re.sub(r"[^\w -]", "", text.lower()).replace(" ", "-") for text in headings
+                }
+            if not valid:
+                errors.append(f"{path.relative_to(root)}:{number} missing {link}")
+    if fenced:
+        errors.append(f"{path.relative_to(root)} has an unclosed code fence")
+print(f"Checked {count} local links in {len(files)} Markdown files")
+if errors:
+    sys.exit("\n".join(errors))

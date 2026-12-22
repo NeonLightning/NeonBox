@@ -1,0 +1,82 @@
+--- a/include/view.h
++++ b/include/view.h
+@@ -173,2 +173,4 @@
+     enum view_axis nb_before_max;
++    int nb_borderless; /* -1 disabled, 0 auto, 1 include maximized */
++    bool nb_promoted;
+     unsigned flux_id, flux_group, flux_rank, nb_layer, nb_auto_group, nb_alpha, nb_inactive;
+--- a/src/view.c
++++ b/src/view.c
+@@ -1725,2 +1725,6 @@
+ 	view->fullscreen = fullscreen;
++	if (!fullscreen) {
++		view->nb_promoted = false;
++	}
++	nb_tasks_changed();
+ 	wl_signal_emit_mutable(&view->events.fullscreened, NULL);
+--- a/src/xdg.c
++++ b/src/xdg.c
+@@ -45,4 +45,6 @@
+ 	return xdg_surface->toplevel;
+ }
++
++#include "borderless.inc"
+ 
+ static struct view_size_hints
+@@ -102,3 +104,7 @@
+ 	}
++	if (requested->fullscreen && view->nb_promoted) {
++		view->nb_promoted = false;
++		wlr_xdg_toplevel_set_fullscreen(xdg_toplevel_from_view(view), true);
++	}
+ 	view_set_fullscreen(view, requested->fullscreen);
+ }
+@@ -197,2 +203,5 @@
+ 	struct wlr_box *current = &view->current;
++	struct wlr_box previous = *current;
++	bool client_resize = !view->pending_configure_serial && !wlr_box_empty(current)
++		&& (current->width != size.width || current->height != size.height);
+ 	if (current->width != size.width || current->height != size.height) {
+@@ -249,6 +258,13 @@
+ 			toplevel->scheduled.height = view->current.height;
+ 		}
+ 	}
++	if (client_resize && (!view->maximized || view->nb_promoted)) {
++		bool was_fullscreen = view->fullscreen;
++		nb_borderless_size(view, size, false);
++		if (!was_fullscreen && view->nb_promoted) {
++			view->natural_geometry = previous;
++		}
++	}
+ }
+ 
+ static int
+@@ -405,2 +421,5 @@
+ 	bool maximized = toplevel->requested.maximized;
++	if (view->nb_promoted && !maximized) {
++		view_set_fullscreen(view, false);
++	}
+ 	view_maximize(view, maximized ? VIEW_AXIS_BOTH : VIEW_AXIS_NONE,
+@@ -407,2 +426,5 @@
+ 		/*store_natural_geometry*/ true);
++	if (maximized && view->nb_borderless > 0) {
++		nb_borderless_size(view, view->pending, false);
++	}
+ }
+@@ -558,4 +580,8 @@
+ xdg_toplevel_view_set_fullscreen(struct view *view, bool fullscreen)
+ {
++	/* Keep an inferred borderless window client-resizable. */
++	if (view->nb_promoted) {
++		return;
++	}
+ 	wlr_xdg_toplevel_set_fullscreen(xdg_toplevel_from_view(view),
+ 		fullscreen);
+@@ -752,2 +778,7 @@
+ 	view_impl_map(view);
++	if (!view->been_mapped) {
++		struct wlr_box initial;
++		wlr_xdg_surface_get_geometry(xdg_surface, &initial);
++		nb_borderless_size(view, initial, true);
++	}
+ 	view->been_mapped = true;

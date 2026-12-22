@@ -1,0 +1,27 @@
+[All features](../README.md) · [Desktop overview](../desktop.md)
+
+# Displays and reconnect profiles
+
+## Keep two layouts
+
+Connect the TV, identify each output and position it. Apply and confirm, then save a named profile for the full setup. Leave **Remember layouts on reconnect** enabled. Disconnect the TV and confirm the arrangement for the remaining screens. Reconnect the TV and check its position before moving any displaced windows.
+
+## Applying a layout
+
+Open **NeonBox → Displays** or **Settings → Session → Configure displays**. The editor uses the Wayland output management protocol. Run `build/private/build/neonbox-qt outputs` to inspect monitor data as JSON. **Identify displays** briefly shows the number, connector and current resolution on each screen. Select a screen to change its resolution, refresh rate, scale or rotation. The star marks the preferred resolution. The diagram shows logical pixels after scaling and rotation. Drag screens to arrange them or enter X and Y. Hold Shift to bypass snapping. Use **Enabled** next to the connector to turn a monitor off or back on. At least one monitor must remain enabled. Off monitors stay available in the selector. The native editor uses the compositor output management protocol directly. Fractional scales include five-point steps from 80% to 200%, rounded to the Wayland wire format. Changing resolution preserves the closest available refresh rate. VRR requests need compositor and driver support. The editor distinguishes monitor PQ and HLG metadata from actual output. This build renders SDR only.
+
+Use **Preferred for new windows** for a default destination unless an application or rule selects another screen. Leave it unchecked to follow the pointer. **Mirror** shares the source screen’s logical area, toolbar and background. Both outputs need matching logical dimensions. **Adaptive sync** requires monitor, driver and compositor support. A rejected change restores the previous layout.
+
+Choose **Apply changes** to test the arrangement. Confirm on any screen within 15 seconds or NeonBox restores the previous settings. **Save current** stores the confirmed layout in `~/.config/neonbox/display-profiles.json`. Choose a named profile, then **Preview** to inspect its layout before applying it.
+
+## Reconnect and login precedence
+
+**Remember layouts on reconnect** is on by default. NeonBox records the initial and last confirmed arrangement separately for each monitor combination in `~/.config/neonbox/display-history.json`. It matches connector names and available monitor identifiers, including the serial when reported. Unplugging a TV keeps its layout. Plugging it back into the same port restores the matching layout, including enabled states. Displaced windows and tab groups return to their saved positions on the matching monitor. Moving a displaced window yourself cancels that return for its group. A uniquely identifiable monitor can move between connectors. NeonBox uses reported make, model and serial when available to remap layouts, mirror targets, window placement, toolbar and wallpaper assignments. Identical or unidentified monitors rely on their connectors. Explicit window rules naming a connector still target that port. Displays refreshes automatically. Switching off an output in the editor leaves the connector in that arrangement.
+
+A named profile with **Restore at login** takes priority at sign-in. NeonBox checks connector names, reported make, model and serial when available, supported modes and logical sizes before applying a matching profile. Disconnected screens and unintentional overlaps skip the profile. Older profiles restore positions only at their original logical sizes. Save them again to include the other settings.
+
+## Implementation and verification
+
+Source files include [src/displays/displays.cpp](../../src/displays/displays.cpp), [src/displays/output.inc](../../src/displays/output.inc), [src/displays/apply-output.inc](../../src/displays/apply-output.inc).
+
+Related checks include [test-features](../../tests/test-features), [test-portable](../../tests/test-portable). See the [test guide](../../tests/README.md) for dependencies and scope.

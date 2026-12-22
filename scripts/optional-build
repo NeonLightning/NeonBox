@@ -1,0 +1,19 @@
+# Shared feature selection for preflight and the private build.
+locker=${NEONBOX_LOCKER:-auto}
+sharing=${NEONBOX_SCREENCAST:-auto}
+for option in "$locker" "$sharing";do
+    case $option in auto|ON|OFF) ;; *) echo 'Expected auto, ON or OFF for locker and screencast' >&2; exit 2;; esac
+done
+if [[ $locker != OFF ]];then
+    if printf '#include <security/pam_appl.h>\nint main(void){return !pam_start;}\n' |
+        cc -x c - -o /dev/null -lpam >/dev/null 2>&1;then locker=ON
+    elif [[ $locker == ON ]];then echo 'Requested locker requires PAM development files' >&2;exit 1
+    else locker=OFF;fi
+fi
+if [[ $sharing != OFF ]];then
+    if pkg-config --exists libsystemd || pkg-config --exists libelogind || pkg-config --exists basu;then sharing=ON
+    elif [[ $sharing == ON ]];then echo 'Requested screencast backend requires sd-bus' >&2;exit 1
+    else sharing=OFF;fi
+fi
+if [[ $locker == OFF ]];then echo 'No bundled locker. Locking requires system swaylock and a PAM policy.';fi
+if [[ $sharing == OFF ]];then echo 'No bundled screencast backend. The session will use system portals.';fi

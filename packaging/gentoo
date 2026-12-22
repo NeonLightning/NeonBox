@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+# This recipe configures an overlay inside a disposable Portage builder.
+[[ -f /.dockerenv || -f /run/.containerenv ]] || { echo "Run inside a fresh Gentoo stage3 container." >&2; exit 1; }
+out=$(realpath "$2")
+repo=/var/db/repos/neonbox
+pkg=$repo/gui-wm/neonbox-bin
+mkdir -p "$pkg" "$repo"/{metadata,profiles} /etc/portage/repos.conf
+echo neonbox > "$repo/profiles/repo_name"
+echo 'masters = gentoo' > "$repo/metadata/layout.conf"
+printf '[neonbox]\nlocation = %s\n' "$repo" >/etc/portage/repos.conf/neonbox.conf
+cp "$(dirname "$0")"/neonbox-bin-*.ebuild "$pkg/"
+export DISTDIR=/var/cache/distfiles PKGDIR=/var/cache/binpkgs
+mkdir -p "$DISTDIR" "$PKGDIR"
+cp "$1" "$DISTDIR/"
+ebuild "$pkg"/*.ebuild manifest clean package
+mkdir -p "$out/gentoo"
+cp -a "$PKGDIR"/. "$out/gentoo/"
+chmod -R a+rX "$out/gentoo"

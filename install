@@ -1,0 +1,100 @@
+#!/bin/bash
+set -eu
+[[ ${XDG_CONFIG_HOME:-} == /* ]] || unset XDG_CONFIG_HOME
+[[ ${XDG_DATA_HOME:-} == /* ]] || unset XDG_DATA_HOME
+cd "$(dirname "$0")"
+scope=auto
+session_only=0
+session_dir=
+helper=1
+while (( $# ));do
+    case $1 in
+        --user) scope=user ;;
+        --system) scope=system ;;
+        --session-only) session_only=1 ;;
+        --session-dir) shift; session_dir=${1:?Expected absolute session directory} ;;
+        --bin-dir) shift; export NEONBOX_BIN_DIR=${1:?Expected absolute launcher directory} ;;
+        --no-helper) helper=0 ;;
+        --help) echo 'install [--user|--system] [--session-only] [--session-dir DIR] [--bin-dir DIR] [--no-helper]';exit ;;
+        *) echo "Unknown option $1" >&2;exit 2 ;;
+    esac
+    shift
+done
+if [[ ${NEONBOX_BIN_DIR:-/} != /* || ${session_dir:-/} != /* || $PWD == *[$'\n\r"%$`']* || $PWD == *'\'* ]];then
+    echo "Use absolute directories and an installation path without desktop entry metacharacters." >&2
+    exit 2
+fi
+if [[ -f .private ]]; then
+    test -x "$PWD/build/neonbox"
+elif (( !session_only )); then
+    scripts/build
+    cmake -S . -B build -G Ninja
+    cmake --build build -j3
+fi
+if [[ ! -f .private ]]; then test -x "$HOME/.local/bin/neonbox"; fi
+test -x "$PWD/build/neonbox-qt"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/neonbox"
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$config" "$apps" "$HOME/.themes"
+for name in panels.json commands.json; do
+    if [[ ! -e "$config/$name" && -f "$HOME/NeonBox/$name" ]]; then
+        install -m600 "$HOME/NeonBox/$name" "$config/$name"
+    fi
+done
+if [[ ! -e "$config/installed" ]]; then echo '{}' > "$config/installed"; fi
+assets=$PWD/assets
+if [[ -f .private ]];then assets=$PWD;fi
+if [[ -d "$assets/gtk/Dark Girl GTK" && ! -e "$HOME/.themes/Dark Girl GTK" ]]; then
+    cp -r "$assets/gtk/Dark Girl GTK" "$HOME/.themes/"
+fi
+entry(){
+ cat >"$apps/org.neonlightning.neonbox.$1.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=NeonBox $2
+Exec="$PWD/build/neonbox-qt" $1
+Icon=$3
+Categories=Settings;DesktopSettings;
+OnlyShowIn=NeonBox;
+ENTRY
+}
+entry settings Settings preferences-desktop-display
+entry maker "Theme Maker" preferences-desktop-color
+entry gtk "GTK Theme Editor" preferences-desktop-color
+entry qt "Qt Theme Editor" preferences-desktop-color
+if [[ -f .private ]];then ./install-tools;else ./scripts/install-tools;fi
+
+# User launchers remain usable even when the system session directory is read-only.
+admin=()
+if [[ $scope != user && $EUID != 0 ]];then
+    if command -v sudo >/dev/null;then admin=(sudo)
+    elif command -v doas >/dev/null;then admin=(doas)
+    elif [[ $scope == system ]];then echo "System registration needs root, sudo or doas" >&2;exit 1
+    else scope=user;fi
+fi
+if [[ $scope == auto && $(findmnt -nro OPTIONS -T /usr 2>/dev/null || :) == ro,* ]];then scope=user;fi
+if [[ $scope == user ]];then
+    helper=0
+    session_dir=${session_dir:-"${XDG_DATA_HOME:-$HOME/.local/share}/wayland-sessions"}
+    echo "User launchers only. If your greeter ignores user sessions, launch ${NEONBOX_BIN_DIR:-$HOME/.local/bin}/startneonbox from a console."
+fi
+session_dir=${session_dir:-/usr/share/wayland-sessions}
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+for mode in neonbox-qt neonbox-recovery; do
+    title="NeonBox Qt 6"; args=
+    if [[ $mode == neonbox-recovery ]];then title="NeonBox Recovery";args=" --recovery";fi
+    cat > "$tmp/$mode.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=$title
+Exec="$PWD/native/session"$args
+DesktopNames=NeonBox;wlroots
+ENTRY
+done
+"${admin[@]}" install -d "$session_dir"
+"${admin[@]}" install -m644 "$tmp"/*.desktop "$session_dir/"
+if ((helper));then
+    "${admin[@]}" install -Dm755 build/neonbox-network-profile /usr/local/libexec/neonbox-network-profile
+fi
+echo "Session entries installed in $session_dir"

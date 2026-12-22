@@ -1,0 +1,321 @@
+#!/bin/bash
+# Exercise a relocated build with a disposable home, a private session bus and no system bus.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/build-options
+test -f build/private/.private
+python3 -B tests/helpers/test-profiles.py build/private/build/neonbox-network-profile
+d=$(mktemp -d)
+cleanup() {
+    if [[ ${KEEP:-0} == 1 ]];then echo "$d";return;fi
+    # The document portal may take a moment to release its FUSE mount.
+    for i in {1..50};do
+        if ! mountpoint -q "$d/doc";then
+            rm -rf --one-file-system -- "$d" 2>/dev/null && return 0
+        fi
+        sleep .1
+    done
+    echo "Document portal still mounted. Keeping $d" >&2
+    return 1
+}
+trap cleanup EXIT
+cp tests/helpers/test-stream.py tests/helpers/test-network.py tests/helpers/test-sleep.py tests/helpers/theme-probe.cpp "$d/"
+cp src/common/{themeenv.h,xdgpaths.h,qtpalette.h} "$d/"
+touch "$d/.neonbox-test"
+cp -a build/private "$d/app"
+cd "$d/app"
+if [[ $xwayland == disabled ]];then
+    readelf -d build/neonbox lib/libwlroots-0.18.so >"$d/linked"
+    if grep -E 'NEEDED.*lib(X11|xcb)' "$d/linked";then
+        echo "Unexpected X11 dependency in Wayland-only compositor" >&2
+        exit 1
+    fi
+fi
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export XDG_STATE_HOME="$d/.local/state" XDG_CACHE_HOME="$d/.cache"
+export HOME="$d" XDG_RUNTIME_DIR="$d" XDG_CONFIG_HOME="$d/.config" XDG_CONFIG_DIRS="$d/.config"
+export XDG_DATA_HOME="$d/.local/share" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman
+export GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/no-system"
+mkdir -p "$XDG_CONFIG_HOME/neonbox"
+echo '{"followFluxbox":true,"clipEnabled":true}' > "$XDG_CONFIG_HOME/neonbox/settings.json"
+dbus-run-session bash -se <<'TEST'
+set -o pipefail
+export NEONBOX_PORTAL=private
+# Verify the private portal on systems with no GTK or other desktop backend.
+export XDG_DESKTOP_PORTAL_DIR="$HOME/no-backends"
+mkdir "$XDG_DESKTOP_PORTAL_DIR"
+pipewire >"$HOME/pipewire.log" 2>&1 & pw=$!
+NEONBOX_TEST_IDLE=1 PATH="$PWD/lock:$PATH" native/session >"$HOME/log" 2>&1 & server=$!
+trap 'kill "$server" "$pw" ${locker:-} ${notifyPid:-} ${client:-} 2>/dev/null || :; wait || :' EXIT
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LABWC_PID=$server
+export XDG_CURRENT_DESKTOP=NeonBox:wlroots PATH="$PWD/bin:$PATH"
+qt=./build/neonbox-qt
+for i in {1..100};do test -f "$HOME/.config/neonbox/panel.pid" && break;sleep .15;done
+test -S "$HOME/wayland-0"
+"$qt" outputs --verify-headless > "$HOME/outputs"
+grep HEADLESS-1 "$HOME/outputs"
+grep HEADLESS-2 "$HOME/outputs"
+"$qt" displays >"$HOME/displays" 2>&1 & client=$!
+sleep 1
+"$qt" remote list | grep -i display
+"$qt" capture all "$HOME/all.png"
+test -s "$HOME/all.png"
+"$qt" capture HEADLESS-2 "$HOME/screen.png"
+test -s "$HOME/screen.png"
+if command -v wlrctl >/dev/null; then
+    "$qt" capture pixel - > "$HOME/pixel.ppm" & picker=$!
+    sleep 1
+    wlrctl pointer move -4000 -4000
+    wlrctl pointer move 450 350
+    wlrctl pointer click
+    wait "$picker"
+    test "$(wc -c < "$HOME/pixel.ppm")" -eq 14
+    "$qt" capture region "$HOME/region.png" & picker=$!
+    sleep 1
+    wlrctl pointer move -4000 -4000
+    wlrctl pointer move 450 350
+    wlrctl pointer click
+    wait "$picker"
+    test -s "$HOME/region.png"
+    read -r x y width height < <("$qt" remote inspect | awk '/^G / {print $5,$6,$7,$8;exit}')
+    "$qt" capture window "$HOME/window.png" & picker=$!
+    sleep 1
+    wlrctl pointer move -4000 -4000
+    wlrctl pointer move "$((x+width/2))" "$((y+height/2))"
+    wlrctl pointer click
+    wait "$picker"
+    python3 - "$HOME/window.png" "$width" "$height" <<'PYTHON'
+import struct, sys
+with open(sys.argv[1], 'rb') as file:
+    header = file.read(24)
+assert header.startswith(b'\x89PNG')
+actual = struct.unpack('>II', header[16:24])
+assert actual == tuple(map(int,sys.argv[2:])), actual
+PYTHON
+    "$qt" capture window "$HOME/cancelled.png" & picker=$!
+    sleep .6
+    wlrctl pointer click right
+    if wait "$picker"; then exit 1;fi
+    test ! -e "$HOME/cancelled.png"
+    echo 'Interactive pixel, region, window and cancellation passed'
+fi
+kill "$client"
+wait "$client" || :
+unset client
+echo 'Dual displays and PNG capture passed'
+for tool in 'control disks' 'control accessibility' 'magnify';do
+    "$qt" $tool >"$HOME/page-log" 2>&1 & client=$!
+    sleep 1
+    if [[ $tool == magnify ]];then
+        "$qt" remote list | grep 'NeonBox Magnifier'
+    else
+        "$qt" remote list | grep 'NeonBox Control Center'
+    fi
+    kill "$client"
+    wait "$client" || :
+    unset client
+done
+echo 'Disk inventory, accessibility and magnifier windows passed'
+
+clip(){
+    gdbus call --session --dest org.neonlightning.NeonBox.Clipboard --object-path /Clipboard \
+        --method "org.neonlightning.NeonBox.Clipboard.$1" "${@:2}"
+}
+clip publish 'First test value' false | grep true
+for i in {1..40};do clip history | grep -q 'First test value' && break;sleep .1;done
+clip history | grep 'First test value'
+clip publish 'Sensitive test value' true | grep true
+sleep .5
+clip publish 'Last test value' false | grep true
+for i in {1..40};do clip history | grep -q 'Last test value' && break;sleep .1;done
+recent=$(clip history)
+[[ $recent == *"Last test value"* && $recent != *"Sensitive test value"* ]]
+clip change pin 'Last test value' | grep true
+clip change clear '' | grep true
+clip pinned | grep 'Last test value'
+[[ $(clip history) != *"test value"* ]]
+echo 'Private clipboard, sensitive exclusion, favorites and clear passed'
+
+backendPid=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.GetConnectionUnixProcessID org.freedesktop.impl.portal.desktop.wlr |
+    grep -oE '[0-9]+,' | tr -d ',')
+test "$(readlink /proc/$backendPid/exe)" = "$PWD/libexec/xdg-desktop-portal-wlr"
+gdbus introspect --session --dest org.freedesktop.impl.portal.desktop.wlr \
+    --object-path /org/freedesktop/portal/desktop >"$HOME/backend"
+gdbus introspect --session --dest org.freedesktop.portal.Desktop \
+    --object-path /org/freedesktop/portal/desktop >"$HOME/desktop"
+for interface in ScreenCast Screenshot;do
+    grep "interface org.freedesktop.impl.portal.$interface " "$HOME/backend"
+    grep "interface org.freedesktop.portal.$interface " "$HOME/desktop"
+done
+if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.NameHasOwner org.freedesktop.impl.portal.desktop.gtk | grep -q true; then
+    echo "Unexpected GTK backend in the isolated portal test" >&2
+    exit 1
+fi
+gdbus introspect --session --dest org.freedesktop.impl.portal.desktop.neonbox \
+    --object-path /org/freedesktop/portal/desktop >"$HOME/native-portal"
+for method in AccessDialog OpenFile SaveFile SaveFiles ChooseApplication UpdateChoices;do
+    grep "$method(" "$HOME/native-portal"
+done
+grep 'interface org.freedesktop.portal.FileChooser ' "$HOME/desktop"
+grep 'interface org.freedesktop.portal.OpenURI ' "$HOME/desktop"
+for method in FileChooser.OpenFile AppChooser.ChooseApplication;do
+    arg="Test"
+    if [[ $method == AppChooser.* ]];then arg="['example']";fi
+    gdbus call --session --timeout 3 --dest org.freedesktop.impl.portal.desktop.neonbox \
+        --object-path /org/freedesktop/portal/desktop --method "org.freedesktop.impl.portal.$method" \
+        /org/freedesktop/portal/desktop/request/test/2 '' '' "$arg" '{}' | grep 'uint32 2'
+done
+# Reject permission requests that do not come from the broker.
+gdbus call --session --timeout 3 --dest org.freedesktop.impl.portal.desktop.neonbox \
+    --object-path /org/freedesktop/portal/desktop \
+    --method org.freedesktop.impl.portal.Access.AccessDialog \
+    /org/freedesktop/portal/desktop/request/test/1 '' '' 'Test' '' '' '{}' | grep 'uint32 2'
+echo 'Wayland portal interfaces and native permission service passed'
+GSETTINGS_BACKEND=memory "$qt" check-menu
+
+# Optional full request for test machines with a virtual pointer and Python D-Bus.
+if command -v wlrctl >/dev/null && python3 -c 'import dbus; from gi.repository import GLib' 2>/dev/null;then
+    timeout 20 python3 -u "$HOME/test-stream.py"
+else
+    echo "Stream selection test skipped (needs wlrctl, Python D-Bus and PyGObject)"
+fi
+
+# Verify a separate Qt client using both the distribution and (where present) SDK runtimes.
+if pkg-config --exists Qt6Widgets;then
+cat >"$HOME/CMakeLists.txt" <<'CMAKE'
+cmake_minimum_required(VERSION 3.20)
+project(PaletteProbe LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
+add_executable(probe theme-probe.cpp)
+add_executable(public-probe theme-probe.cpp)
+target_compile_definitions(public-probe PRIVATE PROBE_PUBLIC_QT)
+target_link_libraries(public-probe PRIVATE Qt6::Widgets)
+set_target_properties(public-probe PROPERTIES CXX_STANDARD 17)
+target_link_libraries(probe PRIVATE Qt6::Widgets)
+set_target_properties(probe PROPERTIES CXX_STANDARD 17 BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN/../lib")
+CMAKE
+cmake -S "$HOME" -B "$HOME/probe-build" -G Ninja >/dev/null
+cmake --build "$HOME/probe-build"
+NEONBOX=1 QT_QPA_PLATFORM=offscreen "$HOME/probe-build/public-probe"
+if [[ -f plugins/platformthemes/libneonbox.so && ( ! -f build/qt.conf || -f system-plugins/platformthemes/libneonbox.so ) ]];then
+export QT_PLUGIN_PATH="$PWD/plugins" QT_QPA_PLATFORMTHEME=neonbox
+if [[ -f build/qt.conf ]];then export QT_PLUGIN_PATH="$PWD/system-plugins";fi
+panel=$(cat "$HOME/.config/neonbox/panel.pid")
+tr '\0' '\n' <"/proc/$panel/environ" >"$HOME/panel-env"
+grep -Fx "QT_QPA_PLATFORMTHEME=neonbox" "$HOME/panel-env"
+grep -Fx "QT_PLUGIN_PATH=$QT_PLUGIN_PATH" "$HOME/panel-env"
+test ! -f "$HOME/.config/qt6ct/qt6ct.conf"
+"$HOME/probe-build/probe"
+if [[ -f build/qt.conf ]];then
+    cp "$HOME/probe-build/probe" build/
+    QT_PLUGIN_PATH= build/probe
+fi
+else
+    echo "No distribution theme plugin. Testing built-in Qt styling."
+    NEONBOX=1 QT_QPA_PLATFORM=offscreen "$qt" check-menu
+fi
+else
+    echo "No system Qt development kit. Exercising the bundled Qt runtime."
+    NEONBOX=1 QT_QPA_PLATFORM=offscreen "$qt" check-menu
+fi
+"$qt" notify-server >"$HOME/notifications" 2>&1 & notifyPid=$!
+sleep .5
+gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.Notify NeonBox 0 '' 'NeonBox test' 'Isolated notification' '[]' '{}' 0
+notices(){
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Control "$1"
+}
+notices list | grep 'NeonBox test'
+notices dismiss
+notices history | grep 'NeonBox test'
+notices quiet
+notices mode | grep do-not-disturb
+gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+    --method org.freedesktop.Notifications.Notify NeonBox 0 '' 'Quiet test' 'Recorded silently' '[]' '{}' 0
+if notices list | grep -q 'Quiet test';then exit 1;fi
+notices history | grep 'Quiet test'
+notices resume
+notices restore | grep 'Quiet test'
+notices dismiss
+echo 'Notifications and history passed'
+if [[ -x build/neonbox-polkit ]];then build/neonbox-polkit --check; echo "Qt authentication prompt passed";fi
+"$qt" diagnostics >"$HOME/report.json"
+grep -q 'Bus unavailable' "$HOME/report.json"
+native/check-libraries
+if [[ -x build/neonbox-network ]];then
+    build/neonbox-network --check
+    echo 'NetworkManager profile validation passed'
+fi
+"$qt" network --check
+if python3 -c 'import dbus; from gi.repository import GLib' 2>/dev/null;then
+    timeout 20 dbus-run-session python3 "$HOME/test-network.py" "$qt"
+    timeout 20 dbus-run-session python3 "$HOME/test-sleep.py"
+fi
+if readelf -d build/neonbox-* | grep 'NEEDED.*libgtk' >/dev/null;then exit 1;fi
+echo 'Network fallback passed'
+# Use accelerated time only in this isolated headless session. Never submit credentials.
+power(){
+    gdbus call --session --dest org.neonlightning.NeonBox.Power --object-path /Power \
+        --method "org.neonlightning.NeonBox.Power.$1" "${@:2}"
+}
+awaitPower(){
+    for i in {1..65};do
+        status=$(power Status)
+        if [[ "$status" == *"$1"* ]];then echo "$status";return;fi
+        sleep .1
+    done
+    echo "Expected $1, got $status" >&2
+    tail -10 "$HOME/log" >&2
+    exit 1
+}
+policy="$HOME/.config/neonbox/settings.json"
+cp "$policy" "$HOME/initial"
+awaitPower 'seats=1 outputs=2 blank=0 off=0 locked=0'
+echo '{"blankMinutes":1}' >"$policy.new"
+mv "$policy.new" "$policy"
+awaitPower 'blank=1 off=2'
+if command -v wlrctl >/dev/null;then
+    wlrctl pointer move 16 16
+    awaitPower 'blank=0 off=0'
+    awaitPower 'blank=1 off=2'
+fi
+cp "$HOME/initial" "$policy.new"
+mv "$policy.new" "$policy"
+awaitPower 'blank=0 off=0'
+"$qt" capture all "$HOME/awake.png"
+test -s "$HOME/awake.png"
+echo 'Native idle timers, two-output power and live settings passed'
+echo '{"lockMinutes":1}' >"$policy.new"
+mv "$policy.new" "$policy"
+awaitPower 'locked=1'
+power Lock "$WAYLAND_DISPLAY" | grep true
+echo 'Native idle locking and Wayland lock confirmation passed'
+TEST
+# Only replace the helper in our disposable copy after the desktop exits.
+mkdir -p "$d/pulse" "$d/mock"
+touch "$d/.neonbox-test"
+cat >"$d/mock/wpctl" <<'MOCK'
+#!/bin/sh
+echo 'Volume: 0.42'
+MOCK
+cat >"$d/mock/pw-dump" <<'MOCK'
+#!/bin/sh
+exec sleep 30
+MOCK
+cat >build/neonbox-audio <<'MOCK'
+#!/bin/sh
+case "$1" in
+    subscribe) exec sleep 30 ;;
+    get-default-sink) echo default ;;
+    -f) echo '[{"name":"default"}]' ;;
+esac
+MOCK
+chmod +x "$d/mock/"* build/neonbox-audio
+unset PULSE_SERVER
+PATH="$d/mock:$PATH" QT_QPA_PLATFORM=offscreen dbus-run-session bash -ec '
+    export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
+    build/neonbox-qt check-devices'
+echo 'Linux removable devices, UDisks2, BlueZ and audio recovery passed'

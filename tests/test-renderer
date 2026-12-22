@@ -1,0 +1,15 @@
+#!/bin/bash
+# Fail the renderer probe in a disposable headless compositor.
+cd "$(dirname "$0")/.."
+set -eu
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+printf '%s\n' 'void *wlr_renderer_autocreate(void *backend) { return 0; }' | cc -shared -fPIC -o "$d/fail.so" -x c -
+unset DISPLAY WAYLAND_DISPLAY WLR_RENDERER
+export HOME="$d" XDG_CONFIG_HOME="$d/config" XDG_RUNTIME_DIR="$d" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1
+mkdir "$d/config"
+timeout 3 env LD_PRELOAD="$d/fail.so" build/private/build/neonbox -d -C "$d/config" -s 'printenv NEONBOX_RENDERER' >"$d/auto" 2>&1 || test $? = 124
+grep -Fx pixman "$d/auto"
+if timeout 5 env LD_PRELOAD="$d/fail.so" WLR_RENDERER=gles2 build/private/build/neonbox -d -C "$d/config" >"$d/explicit" 2>&1;then exit 1;fi
+grep 'unable to create renderer' "$d/explicit"
+echo 'Pixman retry and explicit renderer selection passed'

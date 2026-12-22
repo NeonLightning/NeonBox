@@ -1,0 +1,46 @@
+#!/bin/bash
+set -eu
+[[ ${XDG_CONFIG_HOME:-} == /* ]] || unset XDG_CONFIG_HOME
+[[ ${XDG_DATA_HOME:-} == /* ]] || unset XDG_DATA_HOME
+cd "$(dirname "$0")"
+if [[ ! -f .private ]];then cd ..;fi
+bin=${NEONBOX_BIN_DIR:-$HOME/.local/bin}
+if [[ $bin != /* || $bin == *[$'\n\r"%$`']* || $bin == *'\'* ]];then
+    echo "Invalid NeonBox launcher directory" >&2;exit 2
+fi
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+runtime=$PWD
+target=$bin
+if [[ -n ${DESTDIR:-} ]];then
+    [[ $DESTDIR == /* && $PWD == "$DESTDIR"/opt/neonbox ]] || exit 2
+    runtime=/opt/neonbox
+    bin=/usr/bin
+    target=$DESTDIR$bin
+    apps=$DESTDIR/usr/share/applications
+fi
+mkdir -p "$target" "$apps"
+test -x "$PWD/build/neonbox-qt"
+for mode in menus control run pager clock autostart remote setbg setroot update-configs; do
+    file="$target/neonbox-$mode"
+    printf '#!/bin/bash\nexec %q %q "$@"\n' "$runtime/build/neonbox-qt" "$mode" > "$file"
+    chmod 755 "$file"
+done
+printf '#!/bin/bash\nexec %q "$@"\n' "$runtime/native/session" > "$target/startneonbox"
+chmod 755 "$target/startneonbox"
+tool_entry() {
+    cat > "$apps/org.neonlightning.neonbox.$1.desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=NeonBox $2
+Exec="$bin/neonbox-$1"
+Icon=$3
+Categories=$4;
+OnlyShowIn=X-NeonBox;
+ENTRY
+}
+tool_entry menus "Menu Manager" preferences-desktop-apps Settings
+tool_entry control "Control Center" preferences-system Settings
+tool_entry run Run system-run Utility
+tool_entry pager Pager preferences-desktop-virtual System
+tool_entry clock Clock preferences-system-time Utility
+tool_entry autostart Autostart preferences-system-startup Settings

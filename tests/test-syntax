@@ -1,0 +1,142 @@
+#!/bin/bash
+# Private Wayland session. Only the temporary profile receives synthetic input.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]]; then exec dbus-run-session "$self" --isolated;fi
+source tests/helpers/pointer-session
+cat >"$cfg/keys" <<'KEYS'
+ChangeWorkspace :Exec touch "$HOME/ws"
+None a :If {And {Some Matches (title=.*Run.*)} {Not Matches (class=garbage)}} {Exec touch "$HOME/true"} {Exec touch "$HOME/false"}
+None b :ForEach {Exec echo match >> "$HOME/matches"} {Matches (title=.*Run.*)}
+None c :If {Xor {Every Matches (title=ZZZ)} {Or {Matches (title=.*Run.*)} {Matches (class=nothing)}}} {Exec touch "$HOME/xor"}
+None d :KeyMode alt None f
+None e :Exec touch "$HOME/return"
+None g :ClientMenu (title=.*Run.*)
+None h :HideMenus
+None i :CustomMenu ~/.config/neonbox/test-menu
+None j :NextWorkspace
+None k :MacroCmd {SetEnv NB_TEST working} {Exec echo "$NB_TEST" > "$HOME/env"}
+None l :CommandDialog
+None m :SetDecor Tiny
+None n :SetDecor Normal
+None o :SetWorkspaceName Test workspace
+None p :AddWorkspace
+None q :RemoveLastWorkspace
+None r :SetResourceValue session.screen0.workspacewarping true
+None s :BindKey None t :Exec touch "$HOME/bound"
+None u :ReloadStyle
+None v :If {Matches (maximizedhorizontal=yes) (maximizedvertical=no) (class=[current]) (screen=0)} {Exec touch "$HOME/horz"}
+None w :Map {Delay {Exec echo ok >> "$HOME/mapped"} 100000} {Matches (class=.*run)}
+None x :CloseAllWindows
+KEYS
+echo '[begin] (Separate menu)
+[if] (Test) {{Matches (title=.*Run.*)} {Exec touch "$HOME/menu-action"}}
+[end]' >"$cfg/test-menu"
+cat >"$cfg/mouse" <<'MOUSE'
+OnDesktop Click1 :Exec touch "$HOME/clicked"
+OnToolbar Mouse2 :Exec touch "$HOME/toolbar"
+OnTab Mouse1 :ActivateTab
+OnTitlebar Mouse2 :StartTabbing
+OnWindow Mod1 Move3 :StartResizing NearestEdge
+MOUSE
+cat > "$cfg/apps" <<'APPS'
+[app] (class=.*run) {1}
+[Head] {2}
+[Maximized] {horz}
+[Deco] {normal}
+[end]
+APPS
+$qt generate >"$tmp/gen" 2>&1; $qt refresh >>"$tmp/gen" 2>&1;sleep 1
+key(){ wlrctl keyboard type "$1";sleep .5; }
+"$d/drag" 1 50 85 50 85;sleep .4
+"$d/drag" 2 125 710 125 710; sleep .45
+test -f "$tmp/clicked" && test -f "$tmp/toolbar" || exit 31
+echo "Desktop click and toolbar press passed"
+$qt run >"$tmp/applog" 2>&1 &
+sleep 1
+$qt remote list |grep -q 'HEADLESS-2 .*run'
+for k in v a b c d f e g h;do key $k;done
+"$d/drag" 0 110 110 110 110
+key i
+grim "$tmp/menus.png"
+"$d/drag" 1 130 140 130 140; sleep .55
+for k in k m n;do key $k;done
+$qt run >>"$tmp/applog" 2>&1 &
+sleep .85
+$qt remote inspect | awk '$2==1{a=$7} $2==2{b=$7} END{exit !(a>b && b>0)}'
+key w
+test "$(wc -l <"$tmp/mapped")" = 2
+for flag in horz true matches return xor menu-action; do test -e "$tmp/$flag";done
+test "$(cat "$tmp/env")" = working
+echo "Conditions, map, horizontal maximize rule, custom menu and environment passed"
+# Free the unmodified letters used by the synthetic keyboard for text entry.
+cp "$cfg/keys" "$tmp/keys-all"
+echo 'None z :CommandDialog' > "$cfg/keys"
+refresh(){ $qt generate >>"$tmp/gen" 2>&1; $qt refresh >>"$tmp/gen" 2>&1; sleep .9; }
+refresh
+key z
+sleep .7
+$qt remote list|grep -q "NeonBox command"
+keyboard=${KEYBOARD_XML:-$(dirname "$xml")/virtual-keyboard-unstable-v1.xml}
+test -f "$keyboard" || exit 77
+wayland-scanner client-header "$keyboard" "$d/keyboard.h"
+wayland-scanner private-code "$keyboard" "$d/keyboard.c"
+cc -I"$d" tests/helpers/test-command.c "$d/keyboard.c" -lwayland-client -lxkbcommon -o "$d/command"
+"$d/command"
+sleep .7
+if $qt remote list|grep -q "NeonBox command";then exit 32;fi
+$qt remote inspect | grep -q '^G 2 [0-9]* 6 '
+echo "Command dialog applied action to original window passed"
+cp "$tmp/keys-all" "$cfg/keys"
+refresh
+for k in x j o p;do key "$k";sleep .7;done
+test "$($qt remote list|grep -c '^Workspace')" = 5
+for k in q r s t u;do key "$k";sleep .7;done
+test "$($qt remote list|grep -c '^Workspace')" = 4
+test -f "$tmp/ws" && test -f "$tmp/bound" || exit 33
+grep -q '"warp": true' "$cfg/settings.json"
+grep -q 'Test workspace' "$cfg/settings.json"
+kill -0 "$server"
+echo 'Workspace commands, resource update, dynamic binding and style reload passed'
+# Match only the active desktop and exercise real tab hit testing.
+test -z "$($qt remote inspect)"
+cat >"$cfg/apps" <<'APPS'
+[group] (workspace=[current])
+[app] (class=.*run)
+[Dimensions] {610 250}
+[Position] (TopLeft) {125 140}
+[Head] {1}
+[end]
+APPS
+echo 'OnTab Mouse1 :ActivateTab
+OnTab Mouse2 :StartTabbing' >"$cfg/mouse"
+refresh
+for i in 1 2;do
+    $qt run >>"$tmp/applog" 2>&1 &
+    sleep .9
+done
+active(){ $qt remote list | awk '$2=="*" && $1!="Workspace"{print $1}'; }
+read -r x y < <($qt remote inspect | awk 'NR==1 && $3>0 {print $5+140,$6-10}')
+previous=$(active)
+"$d/drag" 1 "$x" "$y" "$x" "$y"
+sleep .4
+test -n "$previous" && test "$(active)" != "$previous" || exit 34
+"$d/drag" 2 "$x" "$y" "$((x+600))" "$((y+310))"
+sleep .4
+$qt remote inspect | awk '$3==0{n++}END{exit n!=2}'
+echo 'Workspace group filter, tab activation and drag to detach passed'
+
+resource(){ "$qt" flux SetResourceValue "$@"; }
+resource 'session.screen0.tabs.intitlebar: true'
+resource 'session.screen0.tab.placement:   RightBottom'
+grep -q '^embedded ' "$cfg/behavior"
+resource tabs.intitlebar false
+resource tab.width 128
+grep -Eq '^right [01] [01] 128 2 ' "$cfg/behavior"
+resource tab.placement TopCenter
+grep -Eq '^above [01] [01] 128 1 ' "$cfg/behavior"
+cp "$cfg/settings.json" "$tmp/before-bad-resource"
+if resource tab.placement TopBottom;then exit 35;fi
+cmp "$tmp/before-bad-resource" "$cfg/settings.json"
+echo 'Fluxbox external placement, alignment and invalid resource rejection passed'

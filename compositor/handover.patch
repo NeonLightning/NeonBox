@@ -1,0 +1,22 @@
+--- a/src/server.c
++++ b/src/server.c
+@@ -736 +736,13 @@
+-	const char *socket = wl_display_add_socket_auto(server->wl_display);
++	const char *socket = getenv("NEONBOX_DISPLAY");
++	const char *listener = getenv("NEONBOX_LISTENER");
++	if (listener && socket) {
++		int fd = atoi(listener);
++		if (fd < 3 || fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 ||
++				wl_display_add_socket_fd(server->wl_display, fd) < 0) {
++			wlr_log_errno(WLR_ERROR, "cannot adopt NeonBox listener");
++			exit(EXIT_FAILURE);
++		}
++		unsetenv("NEONBOX_LISTENER");
++	} else {
++		socket = wl_display_add_socket_auto(server->wl_display);
++	}
+--- a/src/main.c
++++ b/src/main.c
+@@ -242 +242 @@
+-	return 0;
++	return nb_replacing ? 76 : 0;

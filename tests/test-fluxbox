@@ -1,0 +1,112 @@
+#!/bin/bash
+# Private Wayland session. Only the temporary profile receives synthetic input.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]]; then exec dbus-run-session "$self" --isolated;fi
+source tests/helpers/pointer-session
+cat >"$cfg/menu" <<'MENU'
+[begin] (Launch)
+[submenu] (Testing) {Tear off}
+[exec] (Run test) {touch "$HOME/ran"}
+[end]
+[nop] (Disabled)
+[exec] (App \) name) {echo ${HOME}} <'utilities-terminal'>
+[include] (more)
+[end]
+MENU
+printf '[encoding] {ISO-8859-1}\n[nop] (Caf\351)\n[endencoding]\n' >"$cfg/more"
+$qt generate >/dev/null 2>&1; $qt refresh >/dev/null 2>&1;sleep .7
+"$d/drag" 0 110 110 110 110
+wlrctl pointer click right;sleep .3
+grim "$tmp/before.png"; wlr-randr|grep -E 'Position|HEADLESS'
+"$d/drag" 1 160 120 512 157
+grim "$tmp/after.png"
+grep -q 'label="Launch".*label="Disabled" disabled="yes".*App ) name.*icon="utilities-terminal".*label="Café"' "$cfg/menu.xml"
+kill -0 "$server"
+"$d/drag" 0 535 179 560 179
+"$d/drag" 1 652 179 916 280
+grim "$tmp/pins.png"
+"$d/drag" 1 922 301 922 301
+sleep .35
+test -f "$tmp/ran"
+rm "$tmp/ran"
+"$d/drag" 1 922 301 922 301
+sleep .35
+test -f "$tmp/ran"
+grim "$tmp/result.png"
+"$d/drag" 3 916 280 916 280
+grim "$tmp/closed.png"
+kill -0 "$server"
+rm "$tmp/ran"
+"$d/drag" 1 922 301 922 301
+test ! -f "$tmp/ran"
+echo 'Detached menu, repeated launch, independent close, escapes, icons and encoding passed'
+# wlrctl supplies an ASCII virtual keymap. The z key has XKB code 122 here.
+cat >"$cfg/keys" <<'KEYS'
+None a :NextWindow {static} (class=org.neonlightning.neonbox.(run|pager)) (minimized=no)
+None b :PrevWindow {static} (class=.*run)
+None c :GoToWindow 2 {static} (class=.*run)
+None d :Focus (class=.*settings)
+None e :ArrangeWindowsHorizontal (class=.*run)
+None f :Attach (class=.*run)
+None g :NextGroup {static} (workspace=[current])
+None h :NextWindow (class=missing)
+None i :NextWorkspace 2
+None j :PrevWorkspace 2
+None k :SetLayer Top
+None l :LowerLayer
+None m :MoveTo 0 0 Center
+None n :ResizeTo 50% 60%
+None o :ShadeOn
+None p :ShadeOff
+None v :If {Matches (shaded=yes)} {Exec touch "$HOME/rolled"} {Exec touch "$HOME/unrolled"}
+None q :SetHead 1
+None r :SendToNextHead 3
+None s :SetAlpha 220 150
+None t :TakeToNextWorkspace 2
+None u :TakeToPrevWorkspace 2
+None 122 :Exec touch "$HOME/code-ok"
+None w :SendToNextWorkspace 2
+None x :RaiseLayer 2
+None y :SetLayer Normal
+KEYS
+$qt generate >"$tmp/gen" 2>&1; $qt refresh >>"$tmp/gen" 2>&1;sleep .65
+for mode in run settings run; do "$qt" "$mode" >>"$tmp/apps" 2>&1 & sleep .85;done
+remote(){ "$qt" remote "$@"; }
+press(){ wlrctl keyboard type "$1";sleep .36; }
+remote list
+remote inspect|grep '^G '
+active(){ remote list | awk '$1~/^[0-9]+$/ && $2=="*"{print $1}'; }
+geo(){ remote inspect | awk -v id="$1" '$1=="G"&&$2==id{print $5,$6,$7,$8}'; }
+press z
+test -f "$tmp/code-ok"
+press a; test "$(active)" = 1
+press b; test "$(active)" = 3
+press c; test "$(active)" = 3
+press d; test "$(active)" = 2
+before=$(geo 2)
+press e
+test "$before" = "$(geo 2)"
+test "$(geo 1)" != "$(geo 3)"
+press f
+remote inspect | awk '$1=="G"&&$2==1 {a=$3} $1=="G"&&$2==3 {b=$3} END{exit !(a && a==b)}'
+press g; test "$(active)" = 2
+press h; test "$(active)" = 2
+echo 'Filtered cycling, focus, arrangement, grouping and unmatched patterns passed'
+press i; remote list | grep -q '^Workspace \* Workspace 3'
+press j; remote list | grep -q '^Workspace \* Workspace 1'
+press d
+press k; remote inspect | grep -q '^G 2 0 6 '
+press l; remote inspect | grep -q '^G 2 0 8 '
+press n; test "$before" != "$(geo 2)"
+press m
+press o; press v; test -f "$tmp/rolled"
+press p; press v; test -f "$tmp/unrolled"
+press q; remote list | grep -q '^2 .*HEADLESS-1'
+press r; remote list | grep -q '^2 .*HEADLESS-2'
+press s
+press t; remote list | grep -q '^Workspace \* Workspace 3'
+press u; remote list | grep -q '^Workspace \* Workspace 1'
+kill -0 "$server"
+echo 'Numeric keycode, workspace offsets, layering, resize, shade and monitor moves passed'

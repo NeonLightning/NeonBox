@@ -1,0 +1,116 @@
+diff -rN -U0 base/src/ssd/ssd-border.c edit/src/ssd/ssd-border.c
+--- base/src/ssd/ssd-border.c
++++ edit/src/ssd/ssd-border.c
+@@ -50,0 +51,4 @@
++		add_scene_rect(&subtree->parts, LAB_SSD_PART_CORNER_BOTTOM_LEFT,
++			parent, 0, 0, 0, height, theme->nb_grip[active]);
++		add_scene_rect(&subtree->parts, LAB_SSD_PART_CORNER_BOTTOM_RIGHT,
++			parent, 0, 0, 0, height, theme->nb_grip[active]);
+@@ -96 +100,4 @@
+-	int full_width = width + 2 * theme->border_width;
++	struct border margin = ssd_thickness(view);
++	int edge = margin.left;
++	wlr_scene_node_set_position(&ssd->border.tree->node, -edge, 0);
++	int full_width = width + 2 * edge;
+@@ -129 +136 @@
+-		: theme->border_width + corner_width;
++		: edge + corner_width;
+@@ -135 +142,7 @@
+-        int top = ssd->titlebar.height + theme->border_width;
++		if (!edge) {
++			for (int i = 0; i < 9; ++i) {
++				if (subtree->frame[i])
++					wlr_scene_node_set_enabled(&subtree->frame[i]->node, false);
++			}
++		}
++        int top = ssd->titlebar.height + edge;
+@@ -137 +150 @@
+-            full_width, height + top + theme->border_width, theme->border_width);
++            full_width, height + top + edge, edge);
+@@ -143 +156 @@
+-					theme->border_width,
++					edge,
+@@ -151 +164 @@
+-					theme->border_width,
++					edge,
+@@ -154 +167 @@
+-					theme->border_width + width,
++					edge + width,
+@@ -157 +170,13 @@
+-			case LAB_SSD_PART_BOTTOM:
++			case LAB_SSD_PART_CORNER_BOTTOM_LEFT:
++			case LAB_SSD_PART_CORNER_BOTTOM_RIGHT: {
++				int grip = MIN(20, width / 2);
++				int x = part->type == LAB_SSD_PART_CORNER_BOTTOM_LEFT
++					? edge : edge + width - grip;
++				wlr_scene_rect_set_size(rect, grip, margin.bottom - edge);
++				wlr_scene_node_set_position(part->node, x, height);
++				continue;
++			}
++			case LAB_SSD_PART_BOTTOM: {
++				int state = subtree == &ssd->border.active ? THEME_ACTIVE : THEME_INACTIVE;
++				wlr_scene_rect_set_color(rect, margin.bottom > edge
++					? theme->nb_handle[state] : theme->window[state].border_color);
+@@ -160 +185 @@
+-					theme->border_width);
++					margin.bottom);
+@@ -164,0 +190 @@
++			}
+@@ -168 +194 @@
+-					theme->border_width);
++					edge);
+@@ -171 +197 @@
+-					-(ssd->titlebar.height + theme->border_width));
++					-(ssd->titlebar.height + edge));
+diff -rN -U0 base/src/ssd/ssd-titlebar.c edit/src/ssd/ssd-titlebar.c
+--- base/src/ssd/ssd-titlebar.c
++++ edit/src/ssd/ssd-titlebar.c
+@@ -230,2 +230,7 @@
+-	int button_count_left = wl_list_length(&rc.title_buttons_left);
+-	int button_count_right = wl_list_length(&rc.title_buttons_right);
++	int button_count_left = 0, button_count_right = 0;
++	struct title_button *candidate;
++	wl_list_for_each(candidate, &rc.title_buttons_left, link)
++		button_count_left += nb_button(view, candidate->type);
++	wl_list_for_each(candidate, &rc.title_buttons_right, link)
++		button_count_right += nb_button(view, candidate->type);
++	width = width < 0 ? 0 : width;
+@@ -261,2 +266 @@
+-				button_count < button_count_left && nb_button(ssd->view,b->type));
+-			button_count++;
++				nb_button(view, b->type) && button_count++ < button_count_left);
+@@ -269,2 +273 @@
+-				button_count < button_count_right && nb_button(ssd->view,b->type));
+-			button_count++;
++				nb_button(view, b->type) && button_count++ < button_count_right);
+@@ -329,0 +333,2 @@
++			if (!part->node->enabled)
++				continue;
+@@ -340,0 +346,2 @@
++			if (!part->node->enabled)
++				continue;
+@@ -592 +599 @@
+-	return (rc.theme->window_frame_image || view_is_tiled_and_notify_tiled(view)
++	return ((view->nb_masked && !(view->nb_decor & 4)) || rc.theme->window_frame_image || view_is_tiled_and_notify_tiled(view)
+diff -rN -U0 base/src/ssd/ssd.c edit/src/ssd/ssd.c
+--- base/src/ssd/ssd.c
++++ edit/src/ssd/ssd.c
+@@ -46,0 +47,5 @@
++	/* Fluxbox allows a title or bottom resize handle without a frame. */
++	int edge = view->nb_masked && !(view->nb_decor & 4) ? 0 : theme->border_width;
++	int handle = theme->nb_handle_height;
++	if (view->nb_masked)
++		handle = (view->nb_decor & 2) ? (handle ? handle : 4) : 0;
+@@ -48,4 +53,4 @@
+-		.top = theme->titlebar_height + theme->border_width,
+-		.bottom = theme->border_width,
+-		.left = theme->border_width,
+-		.right = theme->border_width,
++		.top = theme->titlebar_height + edge,
++		.bottom = edge + handle,
++		.left = edge,
++		.right = edge,
+@@ -206,0 +212,3 @@
++	if (part_type == LAB_SSD_PART_CORNER_BOTTOM_LEFT ||
++			part_type == LAB_SSD_PART_CORNER_BOTTOM_RIGHT)
++		return part_type;

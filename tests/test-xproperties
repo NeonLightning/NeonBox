@@ -1,0 +1,67 @@
+#!/bin/bash
+# Use only the test compositor's X server, never the caller's display.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/../build/private"
+if [[ ${1:-} != --isolated ]];then exec dbus-run-session "$self" --isolated;fi
+pkg-config --exists xcb || exit 77
+tmp=$(mktemp -d)
+export HOME=$tmp XDG_RUNTIME_DIR=$tmp WLR_BACKENDS=headless WLR_RENDERER=pixman
+export QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
+unset DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+mkdir -p "$tmp/.config/neonbox"
+cat > "$tmp/.config/neonbox/apps" <<'RULE'
+[app] (@WM_CLASS=NBProbe) (@NEON_TEST=1234)
+[Layer] {10}
+[end]
+RULE
+native/session >"$tmp/log" 2>&1 &
+server=$!
+cleanup(){
+    kill "$server" ${client:-} 2>/dev/null || :
+    wait || :
+    if [[ ${KEEP:-} == 1 ]];then echo "$tmp";else rm -rf "$tmp";fi
+}
+trap cleanup EXIT
+export WAYLAND_DISPLAY=wayland-0
+for i in {1..100};do test -s "$tmp/.config/neonbox/panel.pid" && break;sleep .1;done
+panel=$(cat "$tmp/.config/neonbox/panel.pid")
+DISPLAY=$(tr '\0' '\n' <"/proc/$panel/environ" | sed -n 's/^DISPLAY=//p')
+[[ $DISPLAY == :* ]] || { echo "Build with NEONBOX_XWAYLAND=1";exit 77; }
+export DISPLAY
+cc -x c - -lxcb -o "$tmp/probe" <<'C'
+#include <xcb/xcb.h>
+#include <stdlib.h>
+int main(void) {
+    xcb_connection_t *c = xcb_connect(NULL, NULL);
+    if (xcb_connection_has_error(c)) return 1;
+    xcb_screen_t *screen = xcb_setup_roots_iterator(xcb_get_setup(c)).data;
+    xcb_window_t w = xcb_generate_id(c);
+    xcb_create_window(c, 0, w, screen->root, 0, 0, 300, 200, 0,
+        XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual, XCB_CW_BACK_PIXEL, &screen->white_pixel);
+    const char cls[] = "NBProbe\0Probe";
+    xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, XCB_ATOM_WM_CLASS,
+        XCB_ATOM_STRING, 8, sizeof cls, cls);
+    xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, XCB_ATOM_WM_NAME,
+        XCB_ATOM_STRING, 8, 13, "PropertyProbe");
+    xcb_intern_atom_reply_t *key = xcb_intern_atom_reply(c,
+        xcb_intern_atom(c, 0, 9, "NEON_TEST"), NULL);
+    uint32_t n = 1234;
+    xcb_change_property(c, XCB_PROP_MODE_REPLACE, w, key->atom, XCB_ATOM_CARDINAL, 32, 1, &n);
+    free(key);
+    xcb_map_window(c,w);
+    xcb_flush(c);
+    xcb_generic_event_t *ev;
+    while ((ev = xcb_wait_for_event(c))) free(ev);
+    return 0;
+}
+C
+"$tmp/probe" >"$tmp/client" 2>&1 &
+client=$!
+for i in {1..100};do
+    if build/neonbox-qt remote list |grep -q PropertyProbe;then break;fi
+    sleep .1
+done
+build/neonbox-qt remote list |grep PropertyProbe
+build/neonbox-qt remote inspect |grep '^G [0-9]* [0-9]* 10 '
+echo 'Matched WM_CLASS through XWayland'

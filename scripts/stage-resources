@@ -1,0 +1,36 @@
+# Data only. Never run package maintainer scripts.
+(
+    icons="$out/share/neonbox/icons"
+    fonts="$out/share/neonbox/fonts"
+    mkdir -p "$icons" "$fonts"
+    tmp=$(mktemp -d "$work/resources.XXXXXX")
+    trap 'rm -rf -- "$tmp"' EXIT
+    while read -r digest path;do
+        case ${path##*/} in
+            fonts-dejavu-core_*|adwaita-icon-theme_*)
+                name=${path##*/}; name=${name%%_*}
+                ar p "$NEONBOX_SOURCES/${path##*/}" data.tar.xz | tar -xJ --no-same-owner -C "$tmp"
+                cp "$tmp/usr/share/doc/$name/copyright" "$out/licenses/$name.txt" ;;
+        esac
+    done < "$src/sources.sha256"
+    cp "$tmp"/usr/share/fonts/truetype/dejavu/DejaVuSans{,-Bold}.ttf "$fonts/"
+    cat >"$fonts/fonts.conf" <<'XML'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <dir prefix="relative">.</dir>
+  <cachedir prefix="xdg">fontconfig</cachedir>
+</fontconfig>
+XML
+    # The same basename may occur in several categories. Copy real files
+    # before aliases and preserve the first match in each pass.
+    for type in f l;do
+        find "$tmp/usr/share/icons/Adwaita/symbolic" -type "$type" -name '*-symbolic.svg' -print0 |
+            LC_ALL=C sort -z | while IFS= read -r -d '' icon;do
+                if [[ ! -e "$icons/${icon##*/}" && -f "$icon" ]];then cp -L "$icon" "$icons/";fi
+            done
+    done
+    cd "$icons"
+    for icon in *-symbolic.svg; do ln -s "$icon" "${icon%-symbolic.svg}.svg";done
+)

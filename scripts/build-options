@@ -1,0 +1,6 @@
+# Shared by the private and system-library builds.
+case ${NEONBOX_XWAYLAND:-0} in
+    0) xwayland=disabled ;;
+    1) xwayland=enabled ;;
+    *) echo 'NEONBOX_XWAYLAND must be 0 or 1' >&2; exit 2 ;;
+esac

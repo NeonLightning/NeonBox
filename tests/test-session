@@ -1,0 +1,143 @@
+#!/bin/bash
+# Three private logins with the same HOME. No commands from a real user's session.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+source tests/helpers/source-env
+binary=$NEONBOX_BINARY
+qt=./build/neonbox-qt
+if [[ ${1:-} != --login-test ]]; then
+    for app in kate konsole; do
+        command -v "$app" >/dev/null || { echo "Install $app to run this test"; exit 77; }
+    done
+    d=$(mktemp -d)
+    cleanup() {
+        if [[ ${KEEP:-} == 1 ]]; then echo "$d"; return; fi
+        for i in {1..50}; do
+            if ! mountpoint -q "$d/doc"; then rm -rf --one-file-system "$d"; return; fi
+            sleep .1
+        done
+        echo "Document portal still mounted at $d/doc" >&2
+    }
+    trap cleanup EXIT
+    export HOME=$d XDG_RUNTIME_DIR=$d WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2
+    export WLR_RENDERER=pixman GSETTINGS_BACKEND=memory QT_QPA_PLATFORM=wayland
+    unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+    mkdir -p "$d/.local/bin" "$d/.local/state/neonbox" "$d/.config/neonbox"
+    ln -s "$binary" "$d/.local/bin/neonbox"
+    echo '{"sessionRestore":"previous"}' > "$d/.config/neonbox/settings.json"
+    echo '[{"order":["tray"]},{"screen":1,"order":["tray"]}]' > "$d/.config/neonbox/panels.json"
+    cat > "$d/.local/state/neonbox/previous.json" <<'JSON'
+{"apps":["org.kde.kate.desktop","org.kde.konsole.desktop"],
+ "groups":[{"tabs":["org.kde.kate.desktop","org.kde.konsole.desktop"],"selected":1}]}
+JSON
+    cat >"$d/.local/bin/neonbox-audio" <<'AUDIO'
+#!/bin/sh
+echo "$*" >> "$HOME/probes"
+case "$1" in
+subscribe) echo "$$" >> "$HOME/listeners"; exec tail -n0 -f -s.05 "$HOME/events" ;;
+get-default-sink) echo fake ;;
+*) echo '[{"name":"fake","mute":false,"volume":{"left":{"value":36000}}}]' ;;
+esac
+AUDIO
+    chmod +x "$d/.local/bin/neonbox-audio"
+    for pass in 1 2 3; do
+        if [[ "$pass" == 2 ]];then
+            cp "$d/.local/state/neonbox/previous.json" "$d/.local/state/neonbox/recovery.json"
+            echo '{"apps":[]}' >"$d/.local/state/neonbox/previous.json"
+            export NEONBOX_INTERRUPTED=1
+        else
+            unset NEONBOX_INTERRUPTED
+        fi
+        if [[ "$pass" == 3 ]]; then
+            cat >"$d/.local/state/neonbox/previous.json" <<'JSON'
+{"apps":["org.kde.konsole.desktop"],"windows":[
+{"app":"org.kde.konsole.desktop","workspace":0,"output":"HEADLESS-1","identity":6042863,"x":45,"y":57,"width":740,"height":396},
+{"app":"org.kde.konsole.desktop","workspace":1,"output":"HEADLESS-2","identity":6042863,"x":104,"y":118,"width":790,"height":420}]}
+JSON
+        fi
+        : > "$d/probes"
+        : > "$d/events"
+        : > "$d/listeners"
+        dbus-run-session "$self" --login-test "$pass"
+    done
+    echo "Three logins, tab order, selected tab and shared audio subscription passed"
+    exit
+fi
+test "$HOME" = "$XDG_RUNTIME_DIR" && [[ "$HOME" == /tmp/* ]] || exit 2
+native/session >"$HOME/log-$2" 2>&1 &
+server=$!
+trap 'kill "$server" 2>/dev/null || :; wait || :' EXIT
+export LABWC_PID=$server WAYLAND_DISPLAY=wayland-0
+if [[ $2 == 3 ]]; then
+    for i in {1..100}; do
+        if "$qt" remote inspect 2>/dev/null |grep -q ' 1325 57 740 396$'; then break; fi
+        sleep .2
+    done
+    "$qt" remote inspect
+    "$qt" remote inspect|grep ' 1325 57 740 396$'
+    "$qt" remote inspect|grep ' 104 118 790 420$'
+    "$qt" remote list|grep 'HEADLESS-1 org.kde.konsole'
+    "$qt" remote workspace 2
+    sleep .45
+    "$qt" remote list|grep 'HEADLESS-2 org.kde.konsole'
+    echo 'Repeated app, placement, size and workspace passed'
+    exit
+fi
+for i in {1..100}; do
+    if "$qt" remote inspect 2>/dev/null | awk '/^G / && $3>0 {groups[$3]++; n++} END{exit n!=2 || length(groups)!=1}'; then
+        break
+    fi
+    sleep .2
+done
+"$qt" remote inspect | awk '/^G / && $3>0 {groups[$3]++; n++} END{exit n!=2 || length(groups)!=1}'
+"$qt" remote list |grep ' [*] .*org.kde.konsole '
+if [[ "$2" == 1 ]]; then
+    "$qt" remote movetableft
+else
+    test ! -e "$HOME/.local/state/neonbox/recovery.json"
+    grep -q org.kde.kate "$HOME/.local/state/neonbox/previous.json"
+    "$qt" remote movetabright
+fi
+sleep 1
+file="$HOME/.local/state/neonbox/previous.json"
+grep -F "\"selected\": $(($2-1))" "$file"
+grep -A1 '"tabs"' "$file" | grep -F "$(if [[ $2 == 1 ]]; then echo org.kde.konsole; else echo org.kde.kate; fi)"
+sleep 4.7
+test "$(grep -c '^subscribe$' "$HOME/probes")" = 1
+test "$(grep -c 'list sinks' "$HOME/probes")" = 1
+for i in {1..12}; do echo "Event 'change' on sink #1"; done >> "$HOME/events"
+sleep .8
+test "$(grep -c 'list sinks' "$HOME/probes")" = 2
+panel_file="$HOME/.config/neonbox/panel.pid"
+previous=$(cat "$panel_file")
+before=$("$qt" remote inspect |sort)
+kill -KILL "$previous"
+for i in {1..60}; do
+    [[ $(cat "$panel_file") != "$previous" ]] && [[ $(grep -c '^subscribe$' "$HOME/probes") == 2 ]] && [[ $(grep -c "2 backgrounds 2 toolbars" "$HOME/log-$2") -ge 2 ]] && break
+    sleep .15
+done
+test "$(cat "$panel_file")" != "$previous"
+kill -0 "$(cat "$panel_file")" "$server"
+test "$(grep -c '^subscribe$' "$HOME/probes")" = 2
+test "$(grep -c '2 backgrounds 2 toolbars' "$HOME/log-$2")" -ge 2
+test "$(wc -l < "$HOME/listeners")" = 2
+if kill -0 "$(head -1 "$HOME/listeners")" 2>/dev/null; then
+    echo "Orphaned audio subscription"
+    exit 1
+fi
+kill -0 "$(tail -1 "$HOME/listeners")"
+diff -u <(echo "$before") <("$qt" remote inspect |sort)
+echo "Crash recovery with both windows intact passed"
+
+if [[ $2 == 1 ]]; then
+    # Only terminate the compositor we started on this private bus.
+    kill -KILL "$server"
+    rc=0
+    wait "$server" || rc=$?
+    trap - EXIT
+    test "$rc" = 137
+    grep -q org.kde.kate "$file"
+    grep -q org.kde.konsole "$file"
+    echo "Saved tab group survived compositor termination"
+fi

@@ -1,0 +1,99 @@
+#!/bin/bash
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]];then exec dbus-run-session "$self" --isolated;fi
+source tests/helpers/source-env
+test -f "$xml" || exit 77
+tmp=$(mktemp -d)
+export HOME=$tmp XDG_RUNTIME_DIR=$tmp WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2
+export WLR_RENDERER=pixman QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
+unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+mkdir -p "$tmp/.local/bin" "$tmp/.config/neonbox"
+ln -s "$NEONBOX_BINARY" "$tmp/.local/bin/neonbox"
+echo 'None r :Restart neonbox' >"$tmp/.config/neonbox/keys"
+echo '[begin] (Applications)
+[restart] (Replace compositor) {neonbox}
+[end]' >"$tmp/.config/neonbox/menu"
+native/session --replaceable >>"$tmp/log" 2>&1 &
+owner=$!
+cleanup(){
+    kill "${client:-$owner}" "$owner" 2>/dev/null || :
+    wait || :
+    if [[ ${KEEP:-} == 1 ]];then echo "$tmp";else rm -rf "$tmp";fi
+}
+trap cleanup EXIT
+export WAYLAND_DISPLAY=neonbox-$owner
+qt=./build/neonbox-qt
+wait_for(){
+    for i in {1..100};do
+        if "$@";then return 0;fi
+        sleep .1
+    done
+    tail -25 "$tmp/log"
+    return 1
+}
+ready(){ [[ $(grep -c 'backgrounds' "$tmp/log") -ge $1 ]]; }
+wait_for ready 1
+grep -q 'replace-compositor' "$tmp/.config/neonbox/menu.xml"
+original=$(pgrep -P "$owner" -x neonbox)
+wlrctl keyboard type r
+prompt(){ "$qt" remote list | awk '/Replace NeonBox compositor/{print $1}'; }
+asked(){ [[ -n $(prompt) ]]; }
+dismissed(){ [[ -z $(prompt) ]]; }
+wait_for asked
+"$qt" remote close "$(prompt)"
+wait_for dismissed
+test "$original" = "$(pgrep -P "$owner" -x neonbox)"
+echo 'Dismissing a replacement kept the compositor running'
+ln -s "$WAYLAND_DISPLAY" "$tmp/wayland-0"
+d=$tmp
+wayland-scanner client-header "$xml" "$d/pointer.h"
+wayland-scanner private-code "$xml" "$d/pointer.c"
+cc -I"$d" tests/helpers/test-drag.c "$d/pointer.c" -lwayland-client -o "$d/drag"
+
+QT_WAYLAND_RECONNECT=1 python3 - >>"$tmp/log" 2>&1 <<'PY' &
+from PyQt6.QtWidgets import QApplication,QPlainTextEdit
+import os
+app=QApplication([])
+class Editor(QPlainTextEdit):
+    def mousePressEvent(self, event):
+        self.insertPlainText("x")
+w=Editor()
+w.setPlainText("Unsaved")
+w.moveCursor(w.textCursor().MoveOperation.End)
+w.setWindowTitle(w.toPlainText()+str(os.getpid()))
+w.textChanged.connect(lambda:w.setWindowTitle(w.toPlainText()+str(os.getpid())))
+w.show()
+w.moveCursor(w.textCursor().MoveOperation.End)
+app.exec()
+PY
+client=$!
+visible(){ "$qt" remote list | grep -q "Unsaved.*$client"; }
+wait_for visible
+inode=$(stat -c %i "$tmp/$WAYLAND_DISPLAY")
+for generation in 2 3;do
+    before=$(pgrep -P "$owner" -x neonbox)
+    python3 - "$tmp/neonbox-$WAYLAND_DISPLAY.sock" <<'PY'
+import socket,sys
+s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM)
+s.sendto(b'replace-compositor 0 0',sys.argv[1])
+PY
+    wait_for ready "$generation"
+    test "$before" != "$(pgrep -P "$owner" -x neonbox)"
+    test "$inode" = "$(stat -c %i "$tmp/$WAYLAND_DISPLAY")"
+    kill -0 "$client"
+    NEONBOX_DISPLAY="$WAYLAND_DISPLAY" "$qt" refresh
+    sleep .35
+    wait_for visible
+    read -r x y < <("$qt" remote inspect | awk '/^G /{print $5+50,$6+30}')
+    WAYLAND_DISPLAY=wayland-0 "$tmp/drag" 1 "$x" "$y" "$x" "$y"
+    sleep .3
+    expected=Unsavedx
+    if [[ $generation == 3 ]];then expected=Unsavedxx;fi
+    "$qt" remote list |grep "$expected$client"
+    echo "Compositor generation $generation reconnected client $client"
+done
+kill -TERM "$owner"
+wait "$owner"
+test ! -S "$tmp/$WAYLAND_DISPLAY"

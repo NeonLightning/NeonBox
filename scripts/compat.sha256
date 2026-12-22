@@ -1,0 +1,10 @@
+158ec49af498f2558c7fbf7e8b070d010d4e270cc6076003a18a6c813f87e244  wayland_1.23.1.orig.tar.gz https://deb.debian.org/debian/pool/main/w/wayland/wayland_1.23.1.orig.tar.gz
+ac36293f61ca4aafaf4b16a2a7afff312aa4f5c37c9fbd797de9e3c0863ca379  libdrm_2.4.124.orig.tar.xz https://deb.debian.org/debian/pool/main/libd/libdrm/libdrm_2.4.124.orig.tar.xz
+89a4c1e1e45e0b23dffe708202cb2eaffde0fe3727d7692b2e1739fec78a7dac  pixman_0.44.0.orig.tar.gz https://deb.debian.org/debian/pool/main/p/pixman/pixman_0.44.0.orig.tar.gz
+f80c983f48d3abefd6684ce93fc67368ce207f2160734d4e113a418c69a26346  layer-shell-qt_6.3.4.orig.tar.xz https://deb.debian.org/debian/pool/main/l/layer-shell-qt/layer-shell-qt_6.3.4.orig.tar.xz
+77706e2368a00d789c097632ccf4fc39251fba56d03e1e1b262559a3c7a08f5b  meson.whl https://files.pythonhosted.org/packages/55/a6/47b9353c331318a13eb050887eacfd61eb075746285f9baf7ef7de6ae235/meson-1.5.2-py3-none-any.whl
+d8fe882cae71284a7ca906b70b42840376882fe96f22fce1ba5a7a70ceeec799  qtbase.7z https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/qt.qt6.683.linux_gcc_64/6.8.3-0-202503201345qtbase-Linux-RHEL_8_10-GCC-Linux-RHEL_8_10-X86_64.7z
+e330eb3abed3e0b9c9a278da971ec67306969f35020a3d54350a6ee86d57983d  qtsvg.7z https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/qt.qt6.683.linux_gcc_64/6.8.3-0-202503201345qtsvg-Linux-RHEL_8_10-GCC-Linux-RHEL_8_10-X86_64.7z
+da40cc32c95aa9bf96fcf3e2bfe19055c93cc1ae297bd7cd3cf532aaef634cff  qtwayland.7z https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/qt.qt6.683.linux_gcc_64/6.8.3-0-202503201345qtwayland-Linux-RHEL_8_10-GCC-Linux-RHEL_8_10-X86_64.7z
+a2543496e1280c6fa348e0791def5026d5bde9e5749d9fc2244866ab0bee8aed  icu.7z https://download.qt.io/online/qtsdkrepository/linux_x64/desktop/qt6_683/qt6_683/qt.qt6.683.linux_gcc_64/6.8.3-0-202503201345icu-linux-Rhel8.6-x86_64.7z
+c78c95cdff2774418f0a9468e94a1b2800761d322f13104df6501e1a0dc92558  pipewire_0.3.65.orig.tar.bz2 https://deb.debian.org/debian/pool/main/p/pipewire/pipewire_0.3.65.orig.tar.bz2

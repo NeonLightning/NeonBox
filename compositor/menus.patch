@@ -1,0 +1,217 @@
+diff -rN -U0 a/include/config/keybind.h b/include/config/keybind.h
+--- a/include/config/keybind.h	2026-12-20 19:56:29.000000000 -0600
++++ b/include/config/keybind.h	2026-12-20 20:33:37.587909821 -0600
+@@ -15,0 +16 @@
++    xkb_keycode_t nb_code;
+diff -rN -U0 a/include/config/rcxml.h b/include/config/rcxml.h
+--- a/include/config/rcxml.h	2026-12-20 19:56:29.000000000 -0600
++++ b/include/config/rcxml.h	2026-12-20 20:37:09.029968846 -0600
+@@ -98 +98 @@
+-	struct font font_menuitem;
++	struct font font_menuitem, font_menuactive;
+diff -rN -U0 a/include/labwc.h b/include/labwc.h
+--- a/include/labwc.h	2026-12-20 19:56:29.000000000 -0600
++++ b/include/labwc.h	2026-12-20 20:31:35.500387063 -0600
+@@ -245,0 +246 @@
++void nb_command(struct server *, struct view *, const char *);
+diff -rN -U0 a/include/menu/menu.h b/include/menu/menu.h
+--- a/include/menu/menu.h	2025-02-21 14:23:11.000000000 -0600
++++ b/include/menu/menu.h	2026-12-20 20:23:33.090427617 -0600
+@@ -21,0 +22 @@
++	struct menuitem *source;
+@@ -42,0 +44 @@
++	struct menu *pin;
+@@ -67,0 +70,4 @@
++
++bool nb_menu_press(struct server *, struct wlr_scene_node *, unsigned);
++bool nb_menu_motion(struct server *, struct wlr_scene_node *);
++bool nb_menu_release(struct server *, struct wlr_scene_node *, unsigned);
+diff -rN -U0 a/include/theme.h b/include/theme.h
+--- a/include/theme.h	2026-12-20 19:56:29.000000000 -0600
++++ b/include/theme.h	2026-12-20 20:27:43.797630764 -0600
+@@ -132,0 +133,5 @@
++    enum lab_justification nb_menu_align[2];
++    struct lab_data_buffer *nb_bullet;
++    bool nb_left, nb_empty;
++    const char *nb_arrow;
++    float nb_disabled[4];
+diff -rN -U0 a/src/action.c b/src/action.c
+--- a/src/action.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/action.c	2026-12-20 20:31:35.500387063 -0600
+@@ -69,0 +70 @@
++	ACTION_TYPE_NEONBOX,
+@@ -134,0 +136 @@
++	"NeonBox",
+@@ -312,0 +315 @@
++	case ACTION_TYPE_NEONBOX:
+@@ -559,0 +563 @@
++	case ACTION_TYPE_NEONBOX:
+@@ -919,0 +924,3 @@
++			break;
++		case ACTION_TYPE_NEONBOX:
++			nb_command(server, view, action_get_str(action, "command", ""));
+diff -rN -U0 a/src/config/keybind.c b/src/config/keybind.c
+--- a/src/config/keybind.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/config/keybind.c	2026-12-20 20:37:09.037969074 -0600
+@@ -40 +40 @@
+-	if (a->nb_mode!=b->nb_mode || a->modifiers != b->modifiers || a->keysyms_len != b->keysyms_len) {
++	if (a->nb_code != b->nb_code || a->nb_mode!=b->nb_mode || a->modifiers != b->modifiers || a->keysyms_len != b->keysyms_len) {
+@@ -61,0 +62 @@
++		if (keybind->nb_code) continue;
+@@ -108 +109,2 @@
+-		keybind->keycodes_len = 0;
++        keybind->keycodes_len = keybind->nb_code ? 1 : 0;
++        if (keybind->nb_code) keybind->keycodes[0] = keybind->nb_code;
+@@ -150 +152,9 @@
+-			sym = xkb_keysym_from_name(symname, XKB_KEYSYM_CASE_INSENSITIVE);
++            if (g_str_has_prefix(symname, "XkbCode") && !symnames[i+1]) {
++                guint64 code = g_ascii_strtoull(symname+7, NULL, 10);
++                if (code >= 8 && code <= 767) {
++                    k->nb_code = code;
++                    keysyms[k->keysyms_len++] = XKB_KEY_NoSymbol;
++                    continue;
++                }
++            }
++            sym = xkb_keysym_from_name(symname, XKB_KEYSYM_CASE_INSENSITIVE);
+diff -rN -U0 a/src/config/rcxml.c b/src/config/rcxml.c
+--- a/src/config/rcxml.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/config/rcxml.c	2026-12-20 20:37:09.033968959 -0600
+@@ -82,0 +83 @@
++	FONT_PLACE_MENUACTIVE,
+@@ -889,0 +891,3 @@
++	case FONT_PLACE_MENUACTIVE:
++		set_font_attr(&rc.font_menuactive, nodename, content);
++		break;
+@@ -915,0 +920,2 @@
++	} else if (!strcasecmp(place, "MenuActive")) {
++		return FONT_PLACE_MENUACTIVE;
+@@ -1487,0 +1494 @@
++	init_font_defaults(&rc.font_menuactive);
+@@ -1759,0 +1767 @@
++	if (!rc.font_menuactive.name) rc.font_menuactive.name = xstrdup("sans");
+@@ -1975,0 +1984 @@
++	zfree(rc.font_menuactive.name);
+diff -rN -U0 a/src/input/cursor.c b/src/input/cursor.c
+--- a/src/input/cursor.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/input/cursor.c	2026-12-20 20:26:34.847596752 -0600
+@@ -594,0 +595,3 @@
++	if (nb_menu_motion(server, ctx.type == LAB_SSD_MENU ? ctx.node : NULL)) {
++		return false;
++	}
+@@ -1073,0 +1077,4 @@
++    if (ctx.type == LAB_SSD_MENU && nb_menu_press(server, ctx.node, button)) {
++        lab_set_add(&seat->bound_buttons, button);
++        return false;
++    }
+@@ -1152,0 +1160,4 @@
++    if (nb_menu_release(server, ctx.type == LAB_SSD_MENU ? ctx.node : NULL, button)) {
++        seat_reset_pressed(seat);
++        return false;
++    }
+diff -rN -U0 a/src/input/keyboard.c b/src/input/keyboard.c
+--- a/src/input/keyboard.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/input/keyboard.c	2026-12-20 20:33:37.591909936 -0600
+@@ -215,0 +216,4 @@
++        if (keybind->nb_code) {
++            if (keybind->nb_code == xkb_keycode) return keybind;
++            continue;
++        }
+diff -rN -U0 a/src/menu/menu.c b/src/menu/menu.c
+--- a/src/menu/menu.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/menu/menu.c	2026-12-20 20:37:09.033968959 -0600
+@@ -3,0 +4 @@
++#include <linux/input-event-codes.h>
+@@ -50,0 +52 @@
++static void pins_finish(void);
+@@ -153 +155 @@
+-	menuitem->arrow = show_arrow ? "›" : NULL;
++	menuitem->arrow = show_arrow ? (menu->server->theme->nb_arrow ? menu->server->theme->nb_arrow : "›") : NULL;
+@@ -155 +157 @@
+-	menuitem->native_width = font_width(&rc.font_menuitem, text);
++	menuitem->native_width = MAX(font_width(&rc.font_menuitem,text),font_width(&rc.font_menuactive,text));
+@@ -190,3 +192,7 @@
+-	int arrow_width = item->arrow ?
+-		font_width(&rc.font_menuitem, item->arrow) : 0;
+-	int label_max_width = bg_width - 2 * theme->menu_items_padding_x - arrow_width - icon_width;
++    int padding = theme->menu_items_padding_x;
++    bool mark = item->arrow && (theme->nb_bullet || !theme->nb_empty);
++    int side = MAX(1, MIN(icon_size, 16));
++    int arrow_width = !mark ? 0 : (theme->nb_bullet ? side :
++        font_width(&rc.font_menuitem, item->arrow)) + 3;
++    int offset = padding + (theme->nb_left ? arrow_width : 0);
++    int label_max_width = MAX(1, bg_width - 2 * padding - arrow_width - icon_width);
+@@ -200 +206 @@
+-			theme->menu_items_padding_x, theme->menu_items_padding_y);
++			offset, theme->menu_items_padding_y);
+@@ -207 +213 @@
+-		&rc.font_menuitem, text_color, bg_color);
++		bg_color == theme->menu_items_active_bg_color ? &rc.font_menuactive : &rc.font_menuitem, text_color, bg_color);
+@@ -209 +215,5 @@
+-	int x = theme->menu_items_padding_x + icon_width;
++    int x = offset + icon_width;
++    int room = MAX(0, label_max_width - label_buffer->width);
++    enum lab_justification align = theme->nb_menu_align[bg_color == theme->menu_items_active_bg_color];
++    if (align == LAB_JUSTIFY_CENTER) x += room / 2;
++    if (align == LAB_JUSTIFY_RIGHT) x += room;
+@@ -213,3 +223,8 @@
+-	if (!item->arrow) {
+-		return tree;
+-	}
++    if (!mark) return tree;
++    x = theme->nb_left ? padding : bg_width - padding - arrow_width + 3;
++    if (theme->nb_bullet) {
++        struct wlr_scene_buffer *image = wlr_scene_buffer_create(tree, &theme->nb_bullet->base);
++        wlr_scene_buffer_set_dest_size(image, side, side);
++        wlr_scene_node_set_position(&image->node, x, (theme->menu_item_height - side) / 2);
++        return tree;
++    }
+@@ -223,2 +238 @@
+-	x += label_max_width;
+-	y = (theme->menu_item_height - label_buffer->height) / 2;
++	y = (theme->menu_item_height - arrow_buffer->height) / 2;
+@@ -245 +259 @@
+-		theme->menu_items_text_color,
++		menuitem->selectable ? theme->menu_items_text_color : theme->nb_disabled,
+@@ -395 +409,2 @@
+-		int width = item->native_width
++		int marker = item->arrow && theme->nb_bullet ? 19 : 0;
++		int width = item->native_width + marker
+@@ -488,0 +504,2 @@
++    } else if (!strcmp(nodename, "disabled")) {
++        current_item->selectable = strcasecmp(content, "yes") != 0;
+@@ -1245 +1262 @@
+-	nullify_item_pointing_to_this_menu(menu);
++	if (!menu->pin) nullify_item_pointing_to_this_menu(menu);
+@@ -1297,0 +1315 @@
++	pins_finish();
+@@ -1433,0 +1452 @@
++	wlr_scene_node_raise_to_top(&menu->scene_tree->node);
+@@ -1687,0 +1707 @@
++		wlr_scene_node_raise_to_top(&item->submenu->scene_tree->node);
+@@ -1694,0 +1715,2 @@
++
++#include "pins.inc"
+diff -rN -U0 a/src/theme.c b/src/theme.c
+--- a/src/theme.c	2026-12-20 19:56:29.000000000 -0600
++++ b/src/theme.c	2026-12-20 20:37:09.033968959 -0600
+@@ -872,0 +873,13 @@
++    if (!strcasecmp(key, "neonbox.marker.side"))
++        theme->nb_left = !strcasecmp(value, "left");
++    if (!strcasecmp(key, "neonbox.marker.type")) {
++        theme->nb_empty = !strcasecmp(value, "empty") || !strcasecmp(value, "none");
++        theme->nb_arrow = !strcasecmp(value,"diamond") ? "◆" : !strcasecmp(value,"square") ? "▪" :
++            !strcasecmp(value,"triangle") ? "▸" : "›";
++    }
++    if (!strcasecmp(key, "neonbox.menu.disabled"))
++        parse_hexstr(value, theme->nb_disabled);
++    if (!strcasecmp(key, "neonbox.menu.normal"))
++        theme->nb_menu_align[0] = parse_justification(value);
++    if (!strcasecmp(key, "neonbox.menu.active"))
++        theme->nb_menu_align[1] = parse_justification(value);
+@@ -1459 +1472 @@
+-    int item = font_height(&rc.font_menuitem);
++    int item = MAX(font_height(&rc.font_menuitem),font_height(&rc.font_menuactive));
+@@ -1602,0 +1616 @@
++    theme->nb_bullet = neon_image("nb-menu-submenu");
+@@ -1619,0 +1634 @@
++    zdrop(&theme->nb_bullet);

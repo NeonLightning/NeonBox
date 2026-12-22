@@ -1,0 +1,77 @@
+#!/bin/bash
+# Exercise a temporary runtime in minimal, immutable userspaces. No network
+# or device access in the containers. Never install these host library copies.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tree=${NEONBOX_TEST_TREE:-build/private}
+d=$(mktemp -d "$PWD/build/containers.XXXXXX")
+trap 'rm -rf "$d"' EXIT
+mkdir "$d/runtime" "$d/build" "$d/native"
+cp native/doctor native/session native/start-panel native/check-libraries "$d/native/"
+touch "$d/.private"
+cp "$tree"/build/neonbox{,-qt} "$d/build/"
+cp -a "$tree/lib" "$d/"
+plugins=${QT_PLUGIN_ROOT:-/usr/lib/qt6/plugins}
+for sub in platforms wayland-shell-integration;do
+    mkdir -p "$d/plugins/$sub"
+done
+cp "$plugins"/platforms/libqwayland*.so "$d/plugins/platforms/"
+cp "$plugins"/wayland-shell-integration/libxdg-shell.so "$d/plugins/wayland-shell-integration/"
+cp -a "$tree/share/neonbox/fonts" "$d/"
+cp -aL /usr/share/X11/xkb "$d/"
+for original in "$tree"/build/neonbox{,-qt} "$d"/plugins/*/*.so;do
+    ldd "$original" | awk '$2=="=>" && $3~/^\// {print $3}' |
+        while read -r file; do cp -L "$file" "$d/runtime/";done
+done
+loader=$(readelf -l "$tree/build/neonbox" | sed -n 's/.*interpreter: \(.*\)\]/\1/p')
+cp -L "$loader" "$d/loader"
+cat >"$d/run" <<'SH'
+set -eu
+export HOME=/tmp/test XDG_RUNTIME_DIR=/tmp/test XDG_CONFIG_HOME=/tmp/test/config
+export XKB_CONFIG_ROOT=/probe/xkb FONTCONFIG_FILE=/probe/fonts/fonts.conf
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman
+mkdir -p "$HOME/config/neonbox"
+chmod 700 "$HOME"
+/bin/sh /probe/native/doctor > "$HOME/guide" 2>"$HOME/errors" || :
+if [ -s "$HOME/errors" ];then cat "$HOME/errors";exit 1;fi
+grep -q 'NeonBox recovery guide' "$HOME/guide"
+head -n 3 "$HOME/guide"
+grep -E 'program loader|Qt6Widgets.so.6' "$HOME/guide" |head -2
+if /probe/build/neonbox-qt diagnostics >/dev/null 2>"$HOME/native";then
+    echo 'Base image diagnostics succeeded'
+else
+    echo "Base image needs runtime dependencies: $(head -1 "$HOME/native")"
+fi
+probe(){ /probe/loader --library-path /probe/runtime "$@"; }
+probe /probe/build/neonbox-qt diagnostics > "$HOME/status"
+grep -q 'Renderer' "$HOME/status"
+/probe/loader --library-path /probe/runtime /probe/build/neonbox -C "$HOME/config/neonbox" >"$HOME/log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || :; wait "$pid" || :' EXIT
+export WAYLAND_DISPLAY=wayland-0
+for i in 1 2 3 4 5;do test ! -S "$HOME/wayland-0" || break;sleep 1;done
+test -S "$HOME/wayland-0" || { tail -8 "$HOME/log";exit 1; }
+probe /probe/build/neonbox-qt outputs --verify-headless >"$HOME/heads"
+grep -q HEADLESS-2 "$HOME/heads"
+export QT_PLUGIN_PATH=/probe/plugins QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software
+/probe/loader --library-path /probe/runtime /probe/build/neonbox-qt control diagnostics >"$HOME/gui" 2>&1 &
+client=$!
+sleep 1
+kill -0 "$client" || { tail -8 "$HOME/gui"; exit 1; }
+probe /probe/build/neonbox-qt remote list | grep -i 'NeonBox Control Center' || { tail -8 "$HOME/gui";exit 1; }
+probe /probe/build/neonbox-qt capture all "$HOME/output.png"
+test -s "$HOME/output.png"
+kill "$client"
+wait "$client" 2>/dev/null || :
+echo 'Supplemented runtime passed diagnostics, scale, move, restore, Control Center and screenshot'
+SH
+chmod -R a+rX "$d"
+if (($#==0));then set -- alpine:3.22 ghcr.io/void-linux/void-glibc:latest gentoo/stage3:amd64 opensuse/tumbleweed:latest nixos/nix:latest;fi
+failed=0
+for image;do
+    echo "$image"
+    timeout 40 docker run --pull=never --rm --read-only --network none --user 1000:1000 \
+        --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+        --mount "type=bind,src=$d,dst=/probe,readonly" --entrypoint /bin/sh "$image" /probe/run || failed=1
+done
+exit "$failed"

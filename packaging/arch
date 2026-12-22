@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+out=$(realpath "${2:?output directory required}")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+dir=$(dirname "$0")
+"$dir/stage" "$1" "$work/root"
+cp "$dir/PKGBUILD" "$work/"
+cd "$work"
+PKGDEST="$out" makepkg --nodeps --noconfirm

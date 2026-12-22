@@ -1,0 +1,14 @@
+#!/bin/bash
+# Compatibility build for RPM, Portage, Nix and XBPS.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+"$(dirname "$0")/stage" "$1" "$work/root"
+dest=$work/root/opt/neonbox
+test -f "$dest/build/qt.conf"
+if [[ ${3:-} == opensuse ]]; then
+    # Run in the Fedora 44 builder with the compatible libxml2 ABI installed.
+    cp -L /usr/lib64/libxml2.so.2 "$dest/lib/"
+    cp -r /usr/share/licenses/libxml2 "$dest/licenses/"
+fi
+tar --owner=0 --group=0 -czf "$2" -C "$work/root" opt usr

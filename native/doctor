@@ -1,0 +1,114 @@
+#!/bin/sh
+# Run even when Bash, Qt or the ELF interpreter is missing. Read-only.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+export LC_ALL=C
+status=0
+manager=
+for cmd in rpm-ostree nixos-rebuild apt-get pacman zypper dnf apk xbps-install emerge nix;do
+    if command -v "$cmd" >/dev/null 2>&1;then manager=$cmd;break;fi
+done
+echo "NeonBox recovery guide • ${manager:-manual installation}"
+echo 'Review these suggestions. No system changes have been made.'
+suggest(){
+    case "$manager" in
+        nixos-rebuild|nix) echo "  Add $1 to your Nix environment or system configuration." ;;
+        rpm-ostree) echo "  Check the base image or layer $1 with rpm-ostree." ;;
+        apt-get) echo "  apt-get install $2" ;;
+        pacman) echo "  pacman -S --needed $3" ;;
+        dnf|zypper) echo "  $manager install $1" ;;
+        apk) echo "  apk add $1" ;;
+        xbps-install) echo "  xbps-install -S $1" ;;
+        emerge) echo "  emerge --search $1" ;;
+        *) echo "  Look for $1 in the system package manager." ;;
+    esac
+}
+lookup(){
+    case "$1" in ''|*[!A-Za-z0-9._+-]*) return;; esac
+    case "$manager" in
+        apt-get) echo "  apt-file search /$1 (requires apt-file and its index)" ;;
+        pacman) echo "  pacman -F $1" ;;
+        dnf) echo "  dnf provides '*/$1'" ;;
+        zypper) echo "  zypper search --provides $1" ;;
+        apk) echo "  apk add --simulate so:$1" ;;
+        *) echo "  Search for the library provider for $1 on this system." ;;
+    esac
+}
+if [ ! -x /bin/bash ];then
+    echo 'Required • Session scripts need /bin/bash.'
+    suggest bash bash bash
+    status=1
+fi
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && ! command -v dbus-run-session >/dev/null && [ ! -S "${XDG_RUNTIME_DIR:-/dev/null}/bus" ];then
+    echo 'Required • Provide a session bus or dbus-run-session.'
+    suggest dbus dbus-daemon dbus
+    status=1
+fi
+keys=0
+for dir in "${XKB_CONFIG_ROOT:-/usr/share/X11/xkb}" /usr/share/xkeyboard-config-2 /usr/local/share/X11/xkb;do
+    if [ -r "$dir/rules/evdev" ];then keys=1;break;fi
+done
+if [ "$keys" = 0 ];then
+    echo 'Keyboard layouts missing from standard paths. Set XKB_CONFIG_ROOT to a directory containing rules/evdev.'
+    suggest xkeyboard-config xkb-data xkeyboard-config
+fi
+required='build/neonbox-qt native/session'
+if [ -f .private ];then required="$required build/neonbox native/start-panel";fi
+for file in $required;do
+    if [ ! -x "$file" ];then
+        echo "Required • Restore $file or rebuild with ./build-auto in the source tree."
+        status=1
+    fi
+done
+if [ -f build/neonbox-qt ] && command -v readelf >/dev/null;then
+    loader=$(readelf -l build/neonbox-qt 2>/dev/null | sed -n 's/.*interpreter: \(.*\)\]/\1/p')
+    if [ -n "$loader" ] && [ ! -x "$loader" ];then
+        echo "Required • Missing program loader $loader. Rebuild for the host libc and architecture."
+        status=1
+    fi
+fi
+if [ -f build/neonbox-qt ] && [ -x build/neonbox-qt ] && ! command -v readelf >/dev/null;then
+    if command -v grep >/dev/null && grep -aq '/lib64/ld-linux-x86-64.so.2' build/neonbox-qt &&
+            [ ! -x /lib64/ld-linux-x86-64.so.2 ];then
+        echo 'Required • Missing glibc x86-64 program loader. Rebuild for this system.'
+        status=1
+    fi
+fi
+if [ -x native/check-libraries ];then
+    if result=$(native/check-libraries 2>&1);then echo "$result"
+    else
+        echo "$result"
+        status=1
+        seen=" "
+        while read -r name arrow reason remainder;do
+            case "$name $arrow $reason" in
+                "Error loading shared") name=${remainder#library };name=${name%%:*} ;;
+                *" => not") ;;
+                *) continue ;;
+            esac
+            case "$seen" in *" $name "*) continue;; esac
+            seen="$seen$name "
+            lookup "$name"
+        done <<REPORT
+$result
+REPORT
+        echo 'Restore the complete private tree first. Rebuild on this distribution if symbol versions differ.'
+    fi
+else
+    echo 'Library check unavailable. Restore native/check-libraries.'
+    status=1
+fi
+if [ ! -x lock/swaylock ] && ! command -v swaylock >/dev/null;then
+    echo 'Locking unavailable. Install swaylock with its PAM policy before relying on screen locking.'
+    suggest swaylock swaylock swaylock
+fi
+if [ ! -x libexec/xdg-desktop-portal-wlr ];then
+    echo 'Optional • Screen sharing needs a system portal backend or a rebuild with NEONBOX_SCREENCAST=ON.'
+    suggest xdg-desktop-portal-wlr xdg-desktop-portal-wlr xdg-desktop-portal-wlr
+fi
+if [ ! -x build/neonbox-network ];then echo 'Optional • Use Network interfaces, or rebuild with libnm development files for NetworkManager profiles.';fi
+if [ ! -x build/neonbox-polkit ];then echo 'Optional • Use a system Polkit agent or rebuild with polkit-agent-1 development files.';fi
+if [ ! -x /usr/bin/pkexec ] || [ ! -x /usr/local/libexec/neonbox-network-profile ];then
+    echo 'Optional • Export network profiles. Direct saves require pkexec and the system-installed NeonBox helper.'
+fi
+exit "$status"

@@ -1,0 +1,77 @@
+#!/bin/bash
+# Private build for older x86-64 Linux hosts including Ubuntu 22.04.
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $(uname -m) == x86_64 ]] || { echo "This Qt SDK is for x86-64 only" >&2; exit 1; }
+jobs=${JOBS:-3}
+cache=${NEONBOX_SOURCES:-$PWD/build/sources}
+mkdir -p "$cache"
+cache=$(realpath "$cache")
+scripts/fetch-sources
+while read -r digest name url; do
+    path="$cache/$name"
+    if [[ ! -f $path ]];then
+        [[ ${NEONBOX_OFFLINE:-0} != 1 ]] || { echo "Offline build needs $name" >&2;exit 1; }
+        tmp=$(mktemp "$cache/.fetch.XXXXXXXX")
+        trap 'rm -f "$tmp"' EXIT
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 "$url" -o "$tmp"
+        echo "$digest  $tmp" | sha256sum -c -
+        mv "$tmp" "$path"
+        trap - EXIT
+    fi
+    echo "$digest  $path" | sha256sum -c -
+done <scripts/compat.sha256
+
+sdk=$PWD/build/compat-$(sha256sum scripts/compat.sha256|cut -c1-12)
+mkdir -p "$sdk"/{bin,src,Qt}
+if [[ ! -f $sdk/.qt ]];then
+    for pkg in qtbase qtsvg qtwayland; do bsdtar -xf "$cache/$pkg.7z" -C "$sdk/Qt";done
+    bsdtar -xf "$cache/icu.7z" -C "$sdk/Qt/lib"
+    printf '[Paths]\nPrefix=..\n' >"$sdk/Qt/bin/qt.conf"
+    touch "$sdk/.qt"
+fi
+# Build against distribution Qt before putting the private SDK on the search path.
+if [[ ${NEONBOX_SYSTEM_THEME:-ON} == ON ]];then
+cmake -DNEONBOX_QT_PRIVATE="${NEONBOX_QT_PRIVATE:-ON}" -S src/platformtheme -B "$sdk/platformtheme-build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build "$sdk/platformtheme-build" -j"$jobs"
+fi
+export PATH="$sdk/bin:$sdk/Qt/bin:$PATH"
+export CMAKE_PREFIX_PATH="$sdk/Qt:$sdk${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+export PKG_CONFIG_PATH="$sdk/lib/pkgconfig:$sdk/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export LD_LIBRARY_PATH="$sdk/lib:$sdk/Qt/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PYTHONPATH="$cache/meson.whl${PYTHONPATH:+:$PYTHONPATH}"
+printf '%s\n' '#!/bin/sh' 'exec python3 -m mesonbuild.mesonmain "$@"' > "$sdk/bin/meson"
+chmod +x "$sdk/bin/meson"
+build_dep(){
+    local name=$1
+    shift
+    [[ ! -f "$sdk/.$name" ]] || return 0
+    mkdir -p "$sdk/src/$name"
+    tar xf "$cache/${name}_"*.orig.tar.* -C "$sdk/src/$name" --strip-components=1
+    meson setup "$sdk/obj-$name" "$sdk/src/$name" --prefix="$sdk" --libdir=lib --buildtype release --wrap-mode=nodownload "$@"
+    ninja -j"$jobs" -C "$sdk/obj-$name"
+    meson install --no-rebuild -C "$sdk/obj-$name"
+    touch "$sdk/.$name"
+}
+build_dep wayland -Dtests=false -Ddocumentation=false -Ddtd_validation=false
+build_dep wayland-protocols -Dtests=false
+build_dep libdrm -Dtests=false -Dauto_features=disabled
+build_dep pipewire -Dauto_features=disabled -Dexamples=disabled -Dtests=disabled -Dspa-plugins=enabled -Dsession-managers=
+build_dep pixman -Dtests=disabled -Ddemos=disabled
+mkdir -p "$sdk/src/layer"
+tar xf "$cache"/layer-shell-qt_*.orig.tar.* --strip-components=1 -C "$sdk/src/layer"
+cp cmake/layer.cmake "$sdk/src/layer/CMakeLists.txt"
+cmake -S "$sdk/src/layer" -B "$sdk/obj-layer" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$sdk"
+cmake --build "$sdk/obj-layer" -j"$jobs"
+cmake --install "$sdk/obj-layer"
+if ! pkg-config --exists hwdata && [[ -r /usr/share/hwdata/pnp.ids ]]; then
+    mkdir -p "$sdk/share/pkgconfig"
+    cat > "$sdk/share/pkgconfig/hwdata.pc" <<'EOF'
+pkgdatadir=/usr/share/hwdata
+Name: hwdata
+Description: Monitor vendor IDs
+Version: 0
+EOF
+fi
+export NEONBOX_COMPAT_SDK="$sdk"
+exec ./build-private

@@ -1,0 +1,20 @@
+--- a/include/theme.h
++++ b/include/theme.h
+@@ -48,0 +49,2 @@
++    int nb_handle_height;
++    float nb_grip[2][4], nb_handle[2][4];
+--- a/src/theme.c
++++ b/src/theme.c
+@@ -554,0 +555 @@
++	theme->nb_handle_height = 0;
+@@ -683,0 +685,10 @@
++	if (!strcmp(key, "neonbox.handle.height"))
++		theme->nb_handle_height = CLAMP(atoi(value), 0, 32);
++	if (!strcmp(key, "neonbox.active.grip"))
++		parse_hexstr(value, theme->nb_grip[THEME_ACTIVE]);
++	if (!strcmp(key, "neonbox.inactive.grip"))
++		parse_hexstr(value, theme->nb_grip[THEME_INACTIVE]);
++	if (!strcmp(key, "neonbox.active.handle"))
++		parse_hexstr(value, theme->nb_handle[THEME_ACTIVE]);
++	if (!strcmp(key, "neonbox.inactive.handle"))
++		parse_hexstr(value, theme->nb_handle[THEME_INACTIVE]);

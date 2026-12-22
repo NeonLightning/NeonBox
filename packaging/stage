@@ -1,0 +1,33 @@
+#!/bin/bash
+# Assemble a new package root without writing to the running system.
+set -euo pipefail
+src=$(realpath "${1:?private build required}")
+root=$(realpath -m "${2:?new staging directory required}")
+cd "$(dirname "$0")/.."
+[[ -f $src/.private && -x $src/build/neonbox && -x $src/build/neonbox-qt ]]
+mkdir "$root"
+dest=$root/opt/neonbox
+sessions=$root/usr/share/wayland-sessions
+mkdir -p "$dest" "$sessions"
+tar -C "$src" --exclude='./install*' --exclude='./styles' --exclude='./gtk' -cf - . | tar -C "$dest" -xf -
+mkdir "$dest"/{styles,gtk}
+cp -a 'assets/styles/Signal Green' "$dest/styles/"
+install -m755 native/session "$dest/native/session"
+install -m755 scripts/install-tools "$dest/install-tools"
+DESTDIR="$root" "$dest/install-tools"
+rm "$dest/install-tools"
+entry(){
+    cat > "$sessions/org.neonlightning.NeonBox$1.desktop" <<END
+[Desktop Entry]
+Type=Application
+Name=NeonBox $2
+Exec=/usr/bin/startneonbox$3
+TryExec=/usr/bin/startneonbox
+END
+}
+entry '' Wayland ''
+entry .Recovery Recovery ' --recovery'
+chmod -R a+rX,go-w "$root"
+if command -v desktop-file-validate >/dev/null; then
+    desktop-file-validate "$sessions"/*.desktop "$root"/usr/share/applications/*.desktop
+fi

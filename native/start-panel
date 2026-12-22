@@ -1,0 +1,121 @@
+#!/bin/bash
+# Start the private screen sharing backend before Qt clients can activate the broker.
+set -eu
+cd "$(dirname "$0")/.."
+panel=("$PWD/build/neonbox-qt" supervise-panel)
+[[ -x libexec/xdg-desktop-portal-wlr && -f native/wlr.portal ]] || exec "${panel[@]}"
+system=/usr/share/xdg-desktop-portal/portals
+if [[ ${NEONBOX_PORTAL:-auto} == private && -n ${XDG_DESKTOP_PORTAL_DIR:-} ]]; then
+    system=$XDG_DESKTOP_PORTAL_DIR
+fi
+broker=
+for file in /usr/{libexec,lib,lib/xdg-desktop-portal}/xdg-desktop-portal; do
+    if [[ -x $file && -f $file ]];then broker=$file;break;fi
+done
+case ${NEONBOX_PORTAL:-auto} in
+    private) ;;
+    auto)
+        if [[ -n ${WLR_BACKENDS:-} || -n ${XDG_DESKTOP_PORTAL_DIR:-} ]];then
+            exec "${panel[@]}"
+        fi ;;
+    *) exec "${panel[@]}" ;;
+esac
+if [[ -z $broker || -z ${XDG_RUNTIME_DIR:-} || -z ${WAYLAND_DISPLAY:-} ]];then
+    echo 'NeonBox screen sharing requires xdg-desktop-portal and a Wayland login.' >&2
+    exec "${panel[@]}"
+fi
+# Do not stop or replace an existing broker. All overrides live in child processes.
+if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+    --method org.freedesktop.DBus.NameHasOwner org.freedesktop.portal.Desktop | grep -q true;then
+    echo 'Portal broker already running. Sign in to a fresh session for the private backend.' >&2
+    exec "${panel[@]}"
+fi
+runtime=$(mktemp -d "$XDG_RUNTIME_DIR/neonbox-portals.XXXXXXXX") || exec "${panel[@]}"
+children=()
+cleanup(){
+    for child in "${children[@]}";do kill "$child" 2>/dev/null || :;done
+    rm -rf -- "$runtime"
+}
+trap cleanup EXIT
+trap 'exit 0' HUP INT TERM
+mkdir -p "$runtime/impl"
+for file in "$system"/*.portal;do
+    if [[ -f $file && ${file##*/} != wlr.portal && ${file##*/} != neonbox.portal ]];then ln -s "$file" "$runtime/impl/";fi
+done
+cp native/wlr.portal "$runtime/impl/"
+# The broker exports Screenshot only when a permission prompt is available.
+cat > "$runtime/impl/neonbox.portal" <<'ACCESS'
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.neonbox
+Interfaces=org.freedesktop.impl.portal.Access;org.freedesktop.impl.portal.FileChooser;org.freedesktop.impl.portal.AppChooser;
+UseIn=NeonBox;
+ACCESS
+# XDG_DESKTOP_PORTAL_DIR also overrides the broker's preference search.
+# Preserve the first existing desktop preference before using private defaults.
+preferences=
+IFS=: read -r -a dirs <<< "${XDG_CONFIG_HOME:-$HOME/.config}:${XDG_CONFIG_DIRS:-/etc/xdg}:${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+for dir in "${dirs[@]}";do
+    for name in neonbox-portals.conf wlroots-portals.conf portals.conf;do
+        if [[ -r "$dir/xdg-desktop-portal/$name" ]];then
+            preferences="$dir/xdg-desktop-portal/$name"
+            break 2
+        fi
+    done
+done
+# Keep explicit per-interface choices. Add native defaults to the preferred
+# group even for older generated configurations with a blanket GTK default.
+if [[ -z $preferences ]];then
+    preferences="$runtime/defaults"
+    {
+        echo '[preferred]'
+        if [[ -f $system/gtk.portal ]];then echo 'default=gtk';else echo 'default=*';fi
+        echo 'org.freedesktop.impl.portal.Screenshot=wlr'
+        echo 'org.freedesktop.impl.portal.ScreenCast=wlr'
+    } > "$preferences"
+fi
+awk '
+    { lines[NR]=$0 }
+    /^\[preferred\]/ { preferred=NR }
+    /^[[:space:]]*org\.freedesktop\.impl\.portal\.(FileChooser|AppChooser|Access)[[:space:]]*=/ {
+        split($0, p, "="); gsub(/[[:space:]]/, "", p[1]); seen[p[1]]=1
+    }
+    END {
+        if (!preferred) print "[preferred]"
+        for (i=0; i<=NR; i++) {
+            if (i) print lines[i]
+            if (i==preferred) {
+                split("FileChooser AppChooser Access", keys, " ")
+                for (j=1; j<=3; j++) {
+                    key="org.freedesktop.impl.portal." keys[j]
+                    if (!(key in seen)) print key "=neonbox"
+                }
+            }
+        }
+    }' "$preferences" > "$runtime/impl/neonbox-portals.conf"
+if command -v dbus-update-activation-environment >/dev/null;then
+    dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP || :
+fi
+(
+    if [[ -f share/pipewire/client.conf ]];then
+        export PIPEWIRE_MODULE_DIR="$PWD/lib/pipewire-0.3" SPA_PLUGIN_DIR="$PWD/lib/spa-0.2"
+        export PIPEWIRE_CONFIG_DIR="$PWD/share/pipewire"
+    fi
+    export PATH="$PWD/build:$PWD/bin:$PATH"
+    exec "$PWD/libexec/xdg-desktop-portal-wlr" -c "$PWD/native/portal.conf"
+) &
+backend=$!
+children+=("$backend")
+if gdbus wait --session --timeout 3 org.freedesktop.impl.portal.desktop.wlr;then
+    XDG_DESKTOP_PORTAL_DIR="$runtime/impl" "$broker" &
+    children+=("$!")
+    # A Qt client can otherwise activate a second, system-only broker.
+    gdbus wait --session --timeout 4 org.freedesktop.portal.Desktop || :
+    # A Qt GUI may activate the system broker during construction.
+    "$PWD/build/neonbox-qt" access-portal &
+    children+=("$!")
+    gdbus wait --session --timeout 3 org.freedesktop.impl.portal.desktop.neonbox || :
+fi
+"${panel[@]}" &
+supervisor=$!
+children+=("$supervisor")
+wait "$supervisor"

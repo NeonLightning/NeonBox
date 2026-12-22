@@ -1,0 +1,23 @@
+#!/bin/sh
+# Use the system portal on Void. The private screencast backend uses libsystemd.
+set -eu
+archive=$(realpath "$1")
+ffi=$(realpath "$2")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$3"
+tar -xzf "$archive" -C "$work"
+dest=$work/opt/neonbox
+rm "$dest/libexec/xdg-desktop-portal-wlr" "$dest/native/wlr.portal"
+for lib in client server;do
+    patchelf --set-rpath '$ORIGIN' "$(realpath "$dest/lib/libwayland-$lib.so.0")"
+done
+cp -L "$ffi/usr/lib/x86_64-linux-gnu/libffi.so.8" "$dest/lib/"
+cp "$ffi/usr/share/doc/libffi8/copyright" "$dest/licenses/libffi8.txt"
+deps=""
+for name in bash coreutils util-linux dbus xkeyboard-config libarchive cairo libglvnd fontconfig freetype libgbm gdk-pixbuf glib mit-krb5-libs libinput lcms2 libnm pam-libs pango libpng polkit libpulseaudio librsvg libseat eudev-libudev libX11 libxkbcommon libxml2 libzstd zlib libstdc++;do
+    deps="$deps $name>=0"
+done
+xbps-create -A x86_64 -n neonbox-0.1.0_1 -s 'NeonBox Wayland desktop and recovery session' \
+    -l 'GPL-3.0-or-later AND GPL-2.0-only' -D "${deps# }" "$work"
+xbps-rindex -a neonbox-0.1.0_1.x86_64.xbps

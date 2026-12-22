@@ -1,0 +1,20 @@
+--- a/include/view.h
++++ b/include/view.h
+@@ -171,0 +172,2 @@
++    int nb_mouse_focus;
++    bool nb_no_click;
+--- a/src/input/cursor.c
++++ b/src/input/cursor.c
+@@ -620 +620,2 @@
+-	if ((ctx.view || ctx.surface) && rc.focus_follow_mouse
++	if ((ctx.view || ctx.surface) && (ctx.view && ctx.view->nb_mouse_focus
++			? ctx.view->nb_mouse_focus > 0 : rc.focus_follow_mouse)
+@@ -661 +662,2 @@
+-	if ((ctx.view || ctx.surface) && rc.focus_follow_mouse
++	if ((ctx.view || ctx.surface) && rc.focus_follow_mouse
++			&& (!ctx.view || ctx.view->nb_mouse_focus >= 0)
+--- a/src/action.c
++++ b/src/action.c
+@@ -1073 +1073 @@
+-			if (view) {
++			if (view && (!cursor_ctx || !view->nb_no_click)) {

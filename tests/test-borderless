@@ -1,0 +1,156 @@
+#!/bin/bash
+# Run a native Wayland client against a disposable desktop. Requires PyQt6.
+cd "$(dirname "$0")/.."
+set -eu
+cd build/private
+d=$(mktemp -d)
+trap 'kill -TERM -- "-$pid" 2>/dev/null || :; wait "$pid" || :;sleep 1;rm -rf -- "$d"' EXIT
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_DATA_HOME=$d/.local/share XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system GSETTINGS_BACKEND=memory
+setsid native/session >"$d/log" 2>&1 & pid=$!
+for i in {1..100};do test ! -s "$d/.config/neonbox/panel.pid" || break;sleep .15;done
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland
+test -s "$d/.config/neonbox/panel.pid" || { tail "$d/log"; exit 1; }
+sleep .6
+python3 - <<'PY'
+from PyQt6.QtWidgets import QApplication,QWidget
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+
+from PyQt6.QtGui import QImage
+from pathlib import Path
+import os, subprocess, shutil
+
+app = QApplication([])
+app.setDesktopFileName("neonbox-borderless-probe")
+screen = app.primaryScreen().size()
+rules = Path(os.environ['XDG_CONFIG_HOME'])/'neonbox/apps'
+capture = Path.home()/'cap.png'
+color = '#2e5ba7'
+
+def window(policy='', framed=False):
+    rules.write_text('[app] (class=neonbox-borderless-probe)\n  [BorderlessFullscreen] {' + policy + '}\n[end]\n' if policy else '')
+    widget = QWidget()
+    if not framed:
+        widget.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+    widget.setStyleSheet('background-color:' + color)
+    widget.resize(500, 350)
+    return widget
+
+def check(label, full):
+    QTest.qWait(600)
+    subprocess.run(['build/neonbox-qt','capture','all',str(capture)],check=True)
+    image = QImage(str(capture))
+    assert image.width() == 2 * screen.width() and image.height() == screen.height()
+    halves = [image.copy(i * screen.width(), 0, screen.width(), screen.height()) for i in range(2)]
+    def samples(part):
+        return sum(part.pixelColor(x,y).name() == color
+                   for x in range(20, screen.width(), 40) for y in range(20, screen.height(), 40))
+    image = max(halves, key=samples)
+    assert samples(image), label
+    assert min(map(samples, halves)) == 0, label
+    right, bottom = screen.width()-1, screen.height()-1
+    covered = all(image.pixelColor(x, y).name() == color for x in range(right+1) for y in (0, bottom))
+    covered &= all(image.pixelColor(x, y).name() == color for y in range(bottom+1) for x in (0, right))
+    print(label, w.size(), 'covered' if covered else 'windowed', flush=True)
+    assert covered == full, label
+
+w = window()
+w.resize(screen)
+w.show()
+check('Borderless launch', True)
+w.resize(500, 350)
+check('Return to windowed', False)
+w.resize(screen)
+check('Resize to output', True)
+subprocess.run(['build/neonbox-qt', 'remote', 'full'], check=True)
+check('Manual exit', False)
+assert (w.width(), w.height()) == (500, 350)
+w.close()
+w = window('off')
+w.resize(screen)
+w.show()
+check('Disabled rule', False)
+w.showFullScreen()
+check('Explicit fullscreen with detection off', True)
+w.showNormal()
+check('Exit fullscreen', False)
+w.close()
+w = window()
+w.showMaximized()
+check('Normal maximize', False)
+w.close()
+w = window('force')
+w.showMaximized()
+check('Opt-in maximize', True)
+w.showNormal()
+check('Unmaximize', False)
+w.close()
+w = window('force')
+w.show()
+check('Opt-in floating', False)
+w.showMaximized()
+check('Later maximize', True)
+w.close()
+w = window(framed=True)
+w.resize(screen)
+w.show()
+check('Decorated launch', False)
+w.showFullScreen()
+check('Standard fullscreen', True)
+w.showNormal()
+check('Standard restore', False)
+w.close()
+if shutil.which("wlr-randr") and shutil.which("grim"):
+    subprocess.run(["wlr-randr","--output","HEADLESS-2","--scale","1.25"],check=True)
+    QTest.qWait(800)
+    target = next(s for s in app.screens() if s.name() == "HEADLESS-2")
+    assert target.size().width() == 1024 and target.size().height() == 576
+    def scaled(label, full):
+        QTest.qWait(700)
+        for output in ("HEADLESS-1","HEADLESS-2"):
+            subprocess.run(["grim","-s","1","-o",output,str(capture)],check=True)
+            image = QImage(str(capture))
+            assert not image.isNull()
+            present = any(image.pixelColor(x,y).name() == color
+                          for x in range(10,image.width(),32) for y in range(10,image.height(),32))
+            if output == "HEADLESS-1":
+                assert not present, label
+                continue
+            assert present, label
+            edges = [(x,y) for x in range(image.width()) for y in (0,image.height()-1)]
+            edges += [(x,y) for y in range(image.height()) for x in (0,image.width()-1)]
+            assert all(image.pixelColor(x,y).name() == color for x,y in edges) == full, label
+        print(label, "passed", flush=True)
+
+    w = window()
+    rules.write_text('[app] (class=neonbox-borderless-probe)\n[Output] {HEADLESS-2}\n[end]\n')
+    w.setScreen(target)
+    w.resize(target.size())
+    w.show()
+    scaled("Scaled borderless launch",True)
+    w.resize(500,350)
+    scaled("Scaled restore",False)
+    w.showFullScreen()
+    scaled("Scaled explicit fullscreen",True)
+    w.showNormal()
+    scaled("Scaled explicit restore",False)
+    if shutil.which("wlrctl"):
+        shot = subprocess.Popen(["build/neonbox-qt","capture","window",str(capture)])
+        QTest.qWait(800)
+        geometry = subprocess.check_output(["build/neonbox-qt","remote","inspect"]).splitlines()[0]
+        x,y,width,height = map(int,geometry.split()[4:])
+        for x,y in [(-5000,-5000),(x+width//2,y+height//2)]:
+            subprocess.run(["wlrctl","pointer","move",str(x),str(y)],check=True)
+        subprocess.run(["wlrctl","pointer","click"],check=True)
+        QTest.qWait(500)
+        assert shot.wait(timeout=5) == 0
+        image = QImage(str(capture))
+        assert image.size() == w.size(), (image.size(),w.size())
+        for point in (image.rect().topLeft(),image.rect().center(),image.rect().bottomRight()):
+            assert image.pixelColor(point).name() == color
+        print("Scaled client-only screenshot passed")
+else:
+    print("Mixed-scale checks skipped (requires wlr-randr and grim)")
+PY

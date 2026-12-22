@@ -1,0 +1,372 @@
+diff -rN -U0 a/include/action.h b/include/action.h
+--- a/include/action.h	2026-12-20 20:37:22.000000000 -0600
++++ b/include/action.h	2026-12-20 21:02:06.855466818 -0600
+@@ -11,0 +12,3 @@
++struct nb_action;
++void nb_action_free(struct nb_action *);
++void nb_run_tree(struct server *,struct wl_list *,struct nb_action **,const char *,struct view *);
+@@ -12,0 +16,2 @@
++    char *nb_plan;
++    struct nb_action *nb_tree;
+diff -rN -U0 a/include/config/keybind.h b/include/config/keybind.h
+--- a/include/config/keybind.h	2026-12-20 20:37:22.000000000 -0600
++++ b/include/config/keybind.h	2026-12-20 21:03:55.225947678 -0600
+@@ -20 +20 @@
+-	bool nb_switch, nb_toggle;
++	bool nb_hide, nb_switch, nb_toggle;
+diff -rN -U0 a/include/labwc.h b/include/labwc.h
+--- a/include/labwc.h	2026-12-20 20:37:22.000000000 -0600
++++ b/include/labwc.h	2026-12-20 21:05:46.996602493 -0600
+@@ -244,0 +245,2 @@
++unsigned nb_identity(struct view *);
++struct view *nb_lookup(struct server *,unsigned);
+@@ -256,0 +259,4 @@
++void nb_client_menu(struct server *,char *);
++void nb_hide_menus(struct server *);
++bool nb_on_tab(struct view *);
++void nb_workspace_event(struct server *);
+@@ -308,0 +315 @@
++    bool nb_center;
+diff -rN -U0 a/include/ssd.h b/include/ssd.h
+--- a/include/ssd.h	2026-12-20 20:37:22.000000000 -0600
++++ b/include/ssd.h	2026-12-20 20:58:02.697434247 -0600
+@@ -56 +56 @@
+-	LAB_SSD_ROOT,
++	LAB_SSD_ROOT, LAB_SSD_NEON_TAB, LAB_SSD_NEON_TOOLBAR,
+diff -rN -U0 a/include/view.h b/include/view.h
+--- a/include/view.h	2026-12-20 20:37:22.000000000 -0600
++++ b/include/view.h	2026-12-20 21:05:47.000602590 -0600
+@@ -162 +162,3 @@
+-    char nb_home[128];
++    bool nb_urgent,nb_no_tabs,nb_masked;
++    unsigned nb_decor;
++    char nb_home[128], nb_title[512];
+diff -rN -U0 a/src/action.c b/src/action.c
+--- a/src/action.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/action.c	2026-12-20 21:02:06.855466818 -0600
+@@ -312,0 +313,4 @@
++    if(!strcmp(argument,"nbplan")){
++        xstrdup_replace(action->nb_plan,content);
++        goto cleanup;
++    }
+@@ -621,0 +626,2 @@
++    nb_action_free(action->nb_tree);
++    free(action->nb_plan);
+@@ -892 +898,5 @@
+-		if (index >= 0 && i++ != index) {
++		if(index<0 && action->nb_plan){
++            nb_run_tree(server,actions,&action->nb_tree,action->nb_plan,activator);
++            return;
++        }
++        if (index >= 0 && i++ != index) {
+diff -rN -U0 a/src/config/mousebind.c b/src/config/mousebind.c
+--- a/src/config/mousebind.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/config/mousebind.c	2026-12-20 20:58:02.697434247 -0600
+@@ -153 +153,5 @@
+-	} else if (!strcasecmp(str, "Root")) {
++	} else if (!strcasecmp(str,"NeonToolbar")) {
++        return LAB_SSD_NEON_TOOLBAR;
++    } else if (!strcasecmp(str,"NeonTab")) {
++        return LAB_SSD_NEON_TAB;
++    } else if (!strcasecmp(str, "Root")) {
+diff -rN -U0 a/src/config/rcxml.c b/src/config/rcxml.c
+--- a/src/config/rcxml.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/config/rcxml.c	2026-12-20 21:03:55.225947678 -0600
+@@ -537 +537,3 @@
+-	} else if(!strcmp(nodename,"nbmode")){
++	} else if(!strcmp(nodename,"nbhide")){
++        state->current_keybind->nb_hide=true;
++    } else if(!strcmp(nodename,"nbmode")){
+diff -rN -U0 a/src/input/cursor.c b/src/input/cursor.c
+--- a/src/input/cursor.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/input/cursor.c	2026-12-20 21:14:36.094008831 -0600
+@@ -338 +338,4 @@
+-	resistance_resize_apply(view, &new_view_geo);
++	if(server->nb_center){
++        new_view_geo.width=server->grab_box.width+2*dx;
++        new_view_geo.height=server->grab_box.height+2*dy;
++    }else resistance_resize_apply(view, &new_view_geo);
+@@ -353 +356,5 @@
+-	if (rc.resize_draw_contents) {
++	if(server->nb_center){
++        new_view_geo.x=server->grab_box.x+(server->grab_box.width-new_view_geo.width)/2;
++        new_view_geo.y=server->grab_box.y+(server->grab_box.height-new_view_geo.height)/2;
++    }
++    if (rc.resize_draw_contents) {
+@@ -949,0 +957,26 @@
++static bool
++nb_context(enum ssd_part_type type,struct cursor_context *ctx)
++{
++    if(type==LAB_SSD_NEON_TAB)return nb_on_tab(ctx->view);
++    if(type==LAB_SSD_NEON_TOOLBAR){
++        if(ctx->type!=LAB_SSD_LAYER_SURFACE)return false;
++        struct wlr_layer_surface_v1 *layer=wlr_layer_surface_v1_try_from_wlr_surface(ctx->surface);
++        return layer && layer->namespace && !strcmp(layer->namespace,"neonbox-toolbar");
++    }
++    return ssd_part_contains(type,ctx->type);
++}
++static bool
++nb_bound_tab(struct server *s,struct cursor_context *ctx,uint32_t button)
++{
++    struct mousebind *b;
++    wl_list_for_each(b,&rc.mousebinds,link)
++        if(b->context==LAB_SSD_NEON_TAB && b->button==button &&
++            b->modifiers==keyboard_get_all_modifiers(&s->seat) && nb_on_tab(ctx->view))return true;
++    return false;
++}
++static bool
++nb_button_context(struct server *server,struct mousebind *binding,struct cursor_context *ctx,uint32_t button)
++{
++    if(binding->context!=LAB_SSD_NEON_TAB && nb_bound_tab(server,ctx,button))return false;
++    return nb_context(binding->context,ctx);
++}
+@@ -962,2 +995,2 @@
+-		if (ssd_part_contains(mousebind->context, ctx->type)
+-				&& mousebind->button == button
++		if (mousebind->button == button
++                && nb_button_context(server,mousebind,ctx,button)
+@@ -1029,2 +1062,2 @@
+-		if (ssd_part_contains(mousebind->context, ctx->type)
+-				&& mousebind->button == button
++		if (mousebind->button == button
++                && nb_button_context(server,mousebind,ctx,button)
+@@ -1043 +1076 @@
+-						mousebind->context == LAB_SSD_FRAME;
++						mousebind->context == LAB_SSD_FRAME || mousebind->context==LAB_SSD_NEON_TOOLBAR;
+@@ -1059 +1092 @@
+-			consumed_by_frame_context |= mousebind->context == LAB_SSD_FRAME;
++			consumed_by_frame_context |= mousebind->context == LAB_SSD_FRAME || mousebind->context==LAB_SSD_NEON_TOOLBAR;
+@@ -1081 +1114 @@
+- if(nb_press(server,ctx.view,ctx.type,button)){
++ if(!nb_bound_tab(server,&ctx,button) && nb_press(server,ctx.view,ctx.type,button)){
+@@ -1401 +1434 @@
+-		if (ssd_part_contains(mousebind->context, ctx->type)
++		if (nb_context(mousebind->context,ctx)
+diff -rN -U0 a/src/input/keyboard.c b/src/input/keyboard.c
+--- a/src/input/keyboard.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/input/keyboard.c	2026-12-20 21:10:51.264184643 -0600
+@@ -502,99 +502,2 @@
+-struct nb_action {
+-    char type;
+-    int arg, index;
+-    char *match;
+-    GPtrArray *children;
+-    struct keybind *binding;
+-    struct wl_event_source *timer;
+-};
+-
+-void
+-nb_action_free(struct nb_action *a)
+-{
+-    if (!a) return;
+-    if (a->timer) wl_event_source_remove(a->timer);
+-    for (unsigned i=0; i<a->children->len; ++i)
+-        nb_action_free(a->children->pdata[i]);
+-    g_ptr_array_free(a->children, true);
+-    g_free(a->match);
+-    g_free(a);
+-}
+-
+-static struct nb_action *
+-parse_action_tree(struct keybind *binding, char ***cursor, unsigned depth)
+-{
+-    if (depth>12 || !**cursor) return NULL;
+-    char **parts=g_strsplit(*(*cursor)++,":",3);
+-    if (g_strv_length(parts)!=3) {
+-        g_strfreev(parts);
+-        return NULL;
+-    }
+-    int count=atoi(parts[1]);
+-    struct nb_action *a=g_new0(struct nb_action,1);
+-    a->type=parts[0][0];
+-    a->binding=binding;
+-    a->children=g_ptr_array_new();
+-    if (a->type=='i') {
+-        gsize length;
+-        guchar *bytes=g_base64_decode(parts[2],&length);
+-        a->match=g_strndup((char *)bytes,length);
+-        g_free(bytes);
+-    } else a->arg=atoi(parts[2]);
+-    g_strfreev(parts);
+-    if (count<0 || count>2048 || (a->type=='a')!=(count==0)
+-            || (a->type=='d' && count!=1) || (a->type=='i' && !a->match)
+-            || (a->type=='a' && a->arg<0)) {
+-        nb_action_free(a);
+-        return NULL;
+-    }
+-    for (int i=0;i<count;++i) {
+-        struct nb_action *child=parse_action_tree(binding,cursor,depth+1);
+-        if (!child) {
+-            nb_action_free(a);
+-            return NULL;
+-        }
+-        g_ptr_array_add(a->children,child);
+-    }
+-    return a;
+-}
+-
+-static void run_tree(struct nb_action *a);
+-
+-static int
+-resume_tree(void *data)
+-{
+-    struct nb_action *a=data;
+-    struct server *s=a->binding->nb_server;
+-    if (!s->session_lock_manager->locked && s->input_mode==LAB_INPUT_STATE_PASSTHROUGH)
+-        run_tree(a->children->pdata[0]);
+-    return 0;
+-}
+-
+-static void
+-run_tree(struct nb_action *a)
+-{
+-    struct server *s=a->binding->nb_server;
+-    unsigned count=a->children->len;
+-    switch (a->type) {
+-    case 'a':
+-        actions_run_index(NULL,s,&a->binding->actions,NULL,a->arg);
+-        break;
+-    case 'm':
+-        for (unsigned i=0;i<count;++i) run_tree(a->children->pdata[i]);
+-        break;
+-    case 't':
+-        run_tree(a->children->pdata[a->index]);
+-        a->index=(a->index+1)%count;
+-        break;
+-    case 'i': {
+-        unsigned branch=s->active_view && nb_matches_view(s->active_view,a->match) ? 0 : 1;
+-        if (branch<count) run_tree(a->children->pdata[branch]);
+-        break;
+-    }
+-    case 'd':
+-        if (!a->timer) a->timer=wl_event_loop_add_timer(s->wl_event_loop,resume_tree,a);
+-        if (a->timer) wl_event_source_timer_update(a->timer,CLAMP(a->arg,1,3600000));
+-        break;
+-    }
+-}
+-
++#include "plans.inc"
++static void run_binding(struct server *,struct keybind *);
+@@ -614 +517 @@
+-run_binding(struct server *server, struct keybind *binding)
++run_binding_actions(struct server *server, struct keybind *binding)
+@@ -616,8 +519,2 @@
+-    if (binding->nb_plan) {
+-        if (!binding->nb_tree) {
+-            char **tokens=g_strsplit(binding->nb_plan,",",-1), **cursor=tokens;
+-            binding->nb_server=server;
+-            binding->nb_tree=parse_action_tree(binding,&cursor,0);
+-            g_strfreev(tokens);
+-        }
+-        if (binding->nb_tree) run_tree(binding->nb_tree);
++    if(binding->nb_plan){
++        nb_run_tree(server,&binding->actions,&binding->nb_tree,binding->nb_plan,NULL);
+@@ -693 +590,3 @@
+-			handle_menu_keys(server, &keyinfo.translated);
++			struct keybind *bound=match_keybinding(server,&keyinfo,keyboard->is_virtual);
++            if(bound && bound->nb_hide)nb_hide_menus(server);
++            else handle_menu_keys(server, &keyinfo.translated);
+@@ -729,0 +629,6 @@
++static void run_binding(struct server *server,struct keybind *binding){
++    unsigned mode=nb_mode;
++    run_binding_actions(server,binding);
++    nb_mode=mode;
++}
++
+@@ -1005,0 +911,14 @@
++}
++
++void nb_workspace_event(struct server *s)
++{
++    static bool running;
++    if(running || !s->session_lock_manager || s->session_lock_manager->locked)return;
++    struct keybind *k;
++    wl_list_for_each(k,&rc.keybinds,link){
++        if(k->nb_mode!=9999)continue;
++        running=true;
++        run_binding(s,k);
++        running=false;
++        break;
++    }
+diff -rN -U0 a/src/interactive.c b/src/interactive.c
+--- a/src/interactive.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/interactive.c	2026-12-20 21:05:46.996602493 -0600
+@@ -139,0 +140 @@
++    server->nb_center=false;
+diff -rN -U0 a/src/menu/menu.c b/src/menu/menu.c
+--- a/src/menu/menu.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/menu/menu.c	2026-12-20 20:59:56.656638820 -0600
+@@ -1091,2 +1091,2 @@
+-void
+-update_client_list_combined_menu(struct server *server)
++static void
++nb_clients(struct server *server,char *pattern)
+@@ -1120 +1120 @@
+-			if (view->workspace == workspace) {
++			if (view->workspace == workspace && (!pattern || !*pattern || nb_matches_view(view,pattern))) {
+@@ -1147,0 +1148,9 @@
++void update_client_list_combined_menu(struct server *server){
++    nb_clients(server,NULL);
++}
++void nb_client_menu(struct server *server,char *pattern){
++    if(server->input_mode!=LAB_INPUT_STATE_PASSTHROUGH)return;
++    nb_clients(server,pattern);
++    struct menu *menu=menu_get_by_id(server,"client-list-combined-menu");
++    if(menu)menu_open_root(menu,server->seat.cursor->x,server->seat.cursor->y);
++}
+diff -rN -U0 a/src/ssd/ssd-titlebar.c b/src/ssd/ssd-titlebar.c
+--- a/src/ssd/ssd-titlebar.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/ssd/ssd-titlebar.c	2026-12-20 21:05:47.004602686 -0600
+@@ -209,0 +210,13 @@
++static bool nb_button(struct view *v,enum ssd_part_type type){
++    if(!v->nb_masked)return true;
++    switch(type){
++    case LAB_SSD_BUTTON_ICONIFY:return v->nb_decor&8;
++    case LAB_SSD_BUTTON_MAXIMIZE:return v->nb_decor&16;
++    case LAB_SSD_BUTTON_CLOSE:return v->nb_decor&32;
++    case LAB_SSD_BUTTON_WINDOW_MENU:
++    case LAB_SSD_BUTTON_WINDOW_ICON:return v->nb_decor&64;
++    case LAB_SSD_BUTTON_OMNIPRESENT:return v->nb_decor&128;
++    case LAB_SSD_BUTTON_SHADE:return v->nb_decor&256;
++    default:return false;
++    }
++}
+@@ -248 +261 @@
+-				button_count < button_count_left);
++				button_count < button_count_left && nb_button(ssd->view,b->type));
+@@ -256 +269 @@
+-				button_count < button_count_right);
++				button_count < button_count_right && nb_button(ssd->view,b->type));
+@@ -481 +494,2 @@
+-	get_title_offsets(ssd, &offset_left, &offset_right);
++	update_visible_buttons(ssd);
++    get_title_offsets(ssd, &offset_left, &offset_right);
+diff -rN -U0 a/src/view.c b/src/view.c
+--- a/src/view.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/view.c	2026-12-20 21:05:47.004602686 -0600
+@@ -506 +506,2 @@
+-	ssd_set_active(view->ssd, activated);
++	if(activated)view->nb_urgent=false;
++    ssd_set_active(view->ssd, activated);
+@@ -2367,0 +2369 @@
++    if(view && view->nb_title[0] && !strcmp(prop,"title"))return view->nb_title;
+diff -rN -U0 a/src/workspaces.c b/src/workspaces.c
+--- a/src/workspaces.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/workspaces.c	2026-12-20 21:03:55.229947772 -0600
+@@ -412,0 +413 @@
++    nb_workspace_event(server);
+diff -rN -U0 a/src/xdg.c b/src/xdg.c
+--- a/src/xdg.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/xdg.c	2026-12-20 21:05:47.004602686 -0600
+@@ -860 +860,2 @@
+-	if (!token_data->had_valid_seat) {
++	if(view!=view->server->active_view)view->nb_urgent=true;
++    if (!token_data->had_valid_seat) {
+diff -rN -U0 a/src/xwayland.c b/src/xwayland.c
+--- a/src/xwayland.c	2026-12-20 20:37:22.000000000 -0600
++++ b/src/xwayland.c	2026-12-20 21:05:47.000602590 -0600
+@@ -490 +490,3 @@
+-	if (!strcmp(prop, "class")) {
++	if (!strcmp(prop,"role"))return xwayland_surface->role;
++    if (!strcmp(prop,"urgent"))return xwayland_surface->hints && (xwayland_surface->hints->flags & (1u<<8))?"yes":"no";
++    if (!strcmp(prop, "class")) {

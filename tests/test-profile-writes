@@ -1,0 +1,21 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+bwrap --unshare-all --uid 0 --gid 0 --ro-bind /usr /usr --symlink usr/lib /lib --symlink usr/lib /lib64 --proc /proc --dev /dev --tmpfs /etc --dir /etc/systemd --dir /etc/network --tmpfs /usr/local --ro-bind "$PWD/build/private/build/neonbox-network-profile" /usr/local/libexec/neonbox-network-profile /usr/bin/bash -ec '
+h=/usr/local/libexec/neonbox-network-profile
+file=/etc/systemd/network/00-neonbox-test0.network
+"$h" save test0 192.0.2.55/24 192.0.2.1 192.0.2.2
+grep Address=192.0.2.55 "$file"
+"$h" remove test0
+test ! -e "$file"
+echo original > "$file"
+if "$h" save test0 192.0.2.55/24 192.0.2.1 192.0.2.2;then exit 1;fi
+grep original "$file"
+"$h" save-netplan test0 192.0.2.55/24 192.0.2.1 192.0.2.2
+test "$(stat -c %a /etc/netplan/90-neonbox-test0.yaml)" = 600
+grep "renderer: networkd" /etc/netplan/90-neonbox-test0.yaml
+"$h" remove-netplan test0
+"$h" save-interfaces test0 192.0.2.55/24 192.0.2.1 192.0.2.2
+grep "iface test0 inet static" /etc/network/interfaces.d/neonbox-test0
+"$h" remove-interfaces test0
+echo "Isolated installed helper passed"'

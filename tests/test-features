@@ -1,0 +1,616 @@
+#!/bin/bash
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]];then exec dbus-run-session "$self" --isolated;fi
+source tests/helpers/source-env
+bin=$NEONBOX_BINARY
+d=$(mktemp -d)
+cleanup(){
+    # A closed pager can outlive its window after w1 is reused.
+    local pid
+    while read -r pid; do kill "$pid" 2>/dev/null || :; done < <(jobs -pr)
+    wait || :
+    echo "$d"
+    if [[ ${KEEP:-} != 1 ]];then rm -rf "$d";fi
+}
+trap cleanup EXIT
+export HOME="$d" XDG_RUNTIME_DIR="$d" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman GSETTINGS_BACKEND=memory
+unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+mkdir -p "$d/.local/bin" "$d/.config/neonbox"
+ln -s "$bin" "$d/.local/bin/neonbox"
+cfg=$d/.config/neonbox
+echo '[{"edge":"left","taskDisplay":"both","taskGroup":"tabs","trayOrder":["notifiers","audio"],"clockFormat":"HH:mm","width":84,"align":"center","height":30,"taskAlign":"end","taskSize":90,"allDesktops":true,"order":["menu","tasks","workspace","tray","clock"]},{"edge":"right","screen":1,"order":["load","memory","uptime","clock"]}]' > "$cfg/panels.json"
+echo '{"outline":true,"warp":true,"placement":"automatic","tabMode":"embedded","desktops":["First","Second"]}' > "$cfg/settings.json"
+cat > "$cfg/apps" <<'RULES'
+[app] (class=org.neonlightning.neonbox.clock)
+[Dimensions] {410 230}
+[Position] (UPPERLEFT) {90 150}
+[end]
+[app] (class=org.neonlightning.neonbox.run)
+[Position] (UPPERLEFT) {660 150}
+[end]
+RULES
+cat > "$cfg/keys" <<'KEYS'
+None x None y :MacroCmd {Exec touch "$HOME/chained"} {Exec touch "$HOME/second"}
+None b :KeyMode build None z
+None u :ToggleCmd {Exec echo one >> "$HOME/cycle"} {Exec echo two >> "$HOME/cycle"}
+None i :Delay {Exec echo done >> "$HOME/later"} 600000
+None o :If {Matches (class=org.neonlightning.neonbox.run)} {Exec touch "$HOME/matched"} {Exec touch "$HOME/unmatched"}
+None p :If {Matches (class=org.neonlightning.neonbox.run) (workspace=[current]) (minimized=no) (title!=Other)} {MacroCmd {Delay {Exec touch "$HOME/nested"} 100000} {ToggleCmd {Exec touch "$HOME/first"} {Exec touch "$HOME/final"}}} {Exec touch "$HOME/bad-match"}
+None t :ArrangeWindowsVertical
+None r :MoveTabRight
+None d :ShowDesktop
+None h :FocusLeft
+None j :Deiconify AllWorkspace
+build: None v :Exec touch "$HOME/mode"
+KEYS
+echo 'OnDesktop Mouse5 :NextWorkspace' > "$cfg/mouse"
+echo '[include] (more)' > "$cfg/menu"
+echo '[submenu] (Favorites)
+[exec] (Test custom menu) {true}
+[workspaces] (Switch space)
+[showdesktop] (Show all)
+[maximize] (Maximize window)
+[end]' > "$cfg/more"
+mkdir -p "$HOME/.config/menus" "$HOME/.local/share/applications"
+cat > "$HOME/.config/menus/applications.menu" <<'MENU'
+<Menu><Name>Applications</Name><DefaultAppDirs/>
+<Menu><Name>Tools</Name><Menu><Name>Custom</Name><Menu><Name>Nested</Name>
+<Include><Filename>neonbox-test.desktop</Filename></Include>
+</Menu></Menu></Menu></Menu>
+MENU
+cat > "$HOME/.local/share/applications/neonbox-test.desktop" <<'APP'
+[Desktop Entry]
+Name=Hierarchy test
+Type=Application
+Exec=true
+APP
+native/session >"$d/log" 2>&1 &
+server=$!
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LABWC_PID=$server
+qt=./build/neonbox-qt
+remote(){ "$qt" remote "$@"; }
+for i in {1..80};do grep -q '2 backgrounds 2 toolbars' "$d/log" && break; sleep .2;done
+panel=$(cat "$cfg/panel.pid")
+grep -q 'label="Tools".*label="Custom".*label="Nested".*label="Hierarchy test"' "$cfg/menu.xml"
+grep -q '"output": "HEADLESS-1"' "$cfg/panels.json"
+grep -q '"output": "HEADLESS-2"' "$cfg/panels.json"
+grep -q '<separator/><menu id="apps-[0-9]*" label="NeonBox".*label="Settings".*label="Theme Maker".*</menu><menu id="apps-[0-9]*" label="Arrange windows".*label="Undo arrangement".*</menu><item label="Run…"><action [^>]*/></item><item label="Refresh menu"' "$cfg/menu.xml"
+grep -q 'label="Styles".*apply-style ' "$cfg/menu.xml"
+grep -q 'Switch space.*Show all.*Maximize window' "$cfg/menu.xml"
+grep -q 'Test custom menu' "$cfg/menu.xml"
+grep -q 'direction="Down"' "$cfg/rc.xml"
+grep -q 'QSize(30, 605)' "$d/log"
+wlrctl keyboard type xy
+sleep .3
+wlrctl keyboard type bvz
+sleep .3
+test -e "$d/chained" && test -e "$d/second" || exit 12
+test -e "$d/mode"
+wlrctl keyboard type u
+sleep .18
+wlrctl keyboard type u
+sleep .18
+wlrctl keyboard type u
+sleep .18
+test "$(cat "$d/cycle")" = $'one\ntwo\none'
+wlrctl keyboard type i
+sleep .35
+wlrctl keyboard type i
+sleep .34
+test ! -e "$d/later"
+sleep .42
+test "$(cat "$d/later")" = done
+wlrctl keyboard type o
+sleep .2
+test -e "$d/unmatched" && test ! -e "$d/matched" || exit 24
+echo 'Macro, key chain, mode, mouse XML, menu include and side bars passed'
+"$qt" clock --windowed >"$d/clocklog" 2>&1 & w1=$!
+sleep .7
+"$qt" run >"$d/runlog" 2>&1 & w2=$!
+sleep .8
+remote list
+remote inspect
+grim "$d/start.png"
+one=$(remote list|awk '/NeonBox Clock/{print $1}')
+two=$(remote list|awk '/NeonBox Run/{print $1}')
+test -n "$one" && test -n "$two" || exit 14
+wlrctl keyboard type o
+sleep .25
+test -e "$d/matched"
+echo 'ToggleCmd, restartable delay and both condition branches passed'
+remote activate "$two"
+sleep .2
+wlrctl keyboard type pp
+sleep .6
+test -e "$d/nested" && test -e "$d/first" && test -e "$d/final" && test ! -e "$d/bad-match" || exit 36
+echo 'Nested macros, conditional matches, toggle and delayed actions passed'
+remote inspect|grep -E "^G $one 0 8 90 150 "
+wlrctl keyboard type t
+sleep .5
+remote inspect
+remote inspect | awk '/^G / && $7>=600 && $7<=625 && $8>650 {n++;x[$5]=1} END{exit n!=2||length(x)!=2}'
+remote ArrangeWindowsHorizontal
+sleep .5
+remote inspect | awk '/^G / && $7>1200 && $8>300 && $8<360 {n++;y[$6]=1} END{exit n!=2||length(y)!=2}'
+remote UndoArrange
+sleep .5
+remote inspect|awk '/^G / && $7>=600 && $7<=625 {n++} END{exit n!=2}'
+remote activate "$one"
+sleep .3
+wlrctl keyboard type h
+sleep .4
+remote list | grep "^$two [*]"
+remote FocusRight
+sleep .4
+remote list | grep "^$one [*]"
+remote ArrangeWindowsStackLeft
+sleep .5
+remote inspect | awk -v id="$one" '$2==id && $5>=650 && $7>=600 {n++}END{exit n!=1}'
+remote ArrangeWindowsStackTop
+sleep .5
+remote inspect | awk -v id="$one" '$2==id && $6>=360 && $8<=360 {n++}END{exit n!=1}'
+remote CascadeWindows
+sleep .5
+remote inspect | awk '/^G / && $7>1100 && $8>620 {n++;y[$6]=1} END{exit n!=2||length(y)!=2}'
+wlrctl keyboard type d
+sleep .4
+test "$(remote list|grep -c '^[0-9]* [*]' || true)" = 0
+remote ShowDesktop
+sleep .5
+remote list |grep '^[0-9]* [*]'
+remote min "$two"
+sleep .4
+remote Deiconify
+sleep .4
+remote list | grep "^$two [*]"
+echo 'Directional focus, stack, cascade, show desktop and deiconify passed'
+remote close "$one"
+remote close "$two"
+sleep .5
+"$qt" clock --windowed >"$d/clocklog" 2>&1 & w1=$!
+sleep .6
+"$qt" run >"$d/runlog" 2>&1 & w2=$!
+sleep .7
+one=$(remote list|awk '/NeonBox Clock/{print $1}')
+two=$(remote list|awk '/NeonBox Run/{print $1}')
+echo 'Arrangement commands and undo passed'
+remote remember "$one"
+sleep .2
+remote remember "$one"
+sleep .2
+test "$(grep -c '^# NeonBox Remember ' "$cfg/apps")" = 1
+grep -F '[Output] {HEADLESS-' "$cfg/apps"
+grep -F '[Dimensions] {410 230}' "$cfg/apps"
+grep -F '[Workspace] {0}' "$cfg/apps"
+if [[ -f "$xml" ]];then
+    wayland-scanner client-header "$xml" "$d/pointer.h"
+    wayland-scanner private-code "$xml" "$d/pointer.c"
+    cc -I"$d" tests/helpers/test-drag.c "$d/pointer.c" -lwayland-client -o "$d/drag"
+    "$d/drag" 2 225 140 790 140
+else
+    remote mark "$two"
+    remote join "$one"
+fi
+sleep .5
+remote inspect
+grim "$d/group.png"
+test "$(remote inspect|awk '$3>0{print $3}'|wc -l)" = 2
+if [[ -f "$xml" ]];then
+    read x y w h < <(remote inspect|awk '/^G /{print $5,$6,$7,$8;exit}')
+    "$d/drag" 1 "$((x+w*3/4))" "$((y-10))" "$((x+w*3/4-120))" "$((y+60))"
+    sleep .4
+    remote inspect
+    remote inspect | awk -v old="$x" '/^G / && $5<old {n++} END{exit n!=2}'
+    read x y w h < <(remote inspect|awk '/^G /{print $5,$6,$7,$8;exit}')
+    "$d/drag" 1 "$((x+w))" "$((y+h))" "$((x+w+96))" "$((y+h+86))"
+    sleep .5
+    remote inspect
+    remote activate "$two"
+    sleep .6
+    remote inspect
+    remote inspect | awk -v old="$w" '/^G / && $7>old {n++} END{exit n!=2}'
+fi
+echo 'right 1 1 100 1 1' >"$cfg/behavior"
+kill -HUP "$server"
+sleep .6
+remote activate "$one"
+sleep .4
+grim "$d/side.png"
+read x y w h < <(remote inspect|awk '/^G /{print $5,$6,$7,$8;exit}')
+if [[ -f "$xml" ]];then
+    "$d/drag" 0 "$((x+w+8))" "$((y+h/2+40))" "$((x+w+8))" "$((y+h/2+50))"
+    sleep .3
+    remote list|grep "^$two [*]"
+fi
+remote activate "$one"
+sleep .3
+wlrctl keyboard type r
+sleep .4
+"$qt" tab 1
+sleep .3
+remote list|grep "^$two [*]"
+remote movetabright "$two"
+sleep .3
+"$qt" tab 1
+sleep .3
+remote list|grep "^$one [*]"
+echo 'Side tabs, hover and visual keyboard ordering passed'
+echo 'embedded 1 1' >"$cfg/behavior"
+kill -HUP "$server"
+sleep .6
+remote max "$one"
+sleep .5
+remote activate "$one"
+sleep .4
+remote activate "$two"
+sleep .4
+remote inspect
+remote inspect | awk '/^G / && $7>1000 {n++} END{exit n!=2}'
+remote max "$two"
+sleep .5
+remote activate "$two"
+sleep .4
+remote activate "$one"
+sleep .4
+remote inspect | awk '/^G / && $7<1000 {n++} END{exit n!=2}'
+remote workspace 2 "$two"
+sleep .3
+test "$(remote list|grep -c 'org.neonlightning' || true)" = 0
+remote activate "$one"
+sleep .3
+test "$(remote list|grep -c 'org.neonlightning')" = 2
+remote workspace 1 "$one"
+remote activate "$two"
+sleep .4
+echo 'Group maximize, restore and workspace moves passed'
+remote output HEADLESS-1 "$one"
+sleep .4
+remote list
+test "$(remote list | grep -c 'HEADLESS-1 org.neonlightning')" = 2
+remote SendToPrevHead "$one"
+sleep .4
+test "$(remote list | grep -c 'HEADLESS-2 org.neonlightning')" = 2
+echo 'Named and cycling monitor moves with grouped windows passed'
+remote layer 4 "$one"
+remote inspect|grep "^G $one [0-9]* 4 "
+remote layer 8 "$one"
+remote detach "$one"
+remote inspect|grep "^G $one 0 "
+remote workspace 2 "$two"
+sleep .3
+remote activate "$two"
+sleep .3
+remote list|grep 'Workspace \* Second'
+echo 'Rules, remember, group, detach, layers and workspace activation passed'
+remote close "$one"
+remote close "$two"
+sleep .5
+cat > "$cfg/apps" <<'RULES'
+[group]
+[app] (class=org.neonlightning.neonbox.clock)
+[app] (class=org.neonlightning.neonbox.run)
+[end]
+RULES
+echo 'above 1 1' > "$cfg/behavior"
+kill -HUP "$server"
+sleep .4
+"$qt" clock --windowed >"$d/clocklog" 2>&1 & w1=$!
+sleep .5
+"$qt" run >"$d/runlog" 2>&1 & w2=$!
+sleep .6
+remote inspect
+test "$(remote inspect|awk '$3>0{print $3}'|wc -l)" = 2
+grim "$d/external.png"
+remote close
+sleep .4
+kill -0 "$server"
+kill -HUP "$server"
+sleep .5
+kill -0 "$server" "$panel"
+echo 'Auto-group, external tabs and reload passed'
+remote close
+sleep .5
+cat > "$cfg/apps" <<'RULES'
+[app] (class=org.neonlightning.neonbox.clock)
+[Output] {HEADLESS-1}
+[Dimensions] {50% 50%}
+[Position] (CENTER) {0 0}
+[end]
+RULES
+"$qt" clock --windowed >"$d/clocklog" 2>&1 & w1=$!
+sleep .8
+remote list|grep "HEADLESS-1 .*NeonBox Clock"
+remote inspect
+remote inspect | awk '/^G / && $7==628 && $8==360 && $6==180 {n++} END{exit n!=1}'
+echo 'Named output, relative dimensions and center anchor passed'
+"$qt" clock --windowed >"$d/clock2log" 2>&1 & w2=$!
+sleep .6
+remote groupapp
+sleep .4
+remote inspect
+remote inspect | awk '/^G / && $3!=0 {n++;groups[$3]=1} END{exit n!=2||length(groups)!=1}'
+remote ArrangeWindows
+sleep .5
+remote next
+sleep .5
+remote inspect | awk '/^G / && $7>1200 {n++;cells[$5 " " $6]=1} END{exit n!=2||length(cells)!=1}'
+echo 'Group matching applications and arrange as a unit passed'
+remote close
+sleep .4
+remote close
+sleep .4
+: > "$cfg/apps"
+for layer in 6 10; do
+    printf '[General]\nanalog=true\nlayer=%s\n' "$layer" >"$cfg/clock.ini"
+    "$qt" clock >"$d/clocklog" 2>&1 & w1=$!
+    sleep .8
+    remote inspect
+    remote inspect | grep -E "^G [0-9]+ 0 $layer .* 148 148$"
+    grim "$d/analog.png"
+    remote close
+    sleep .4
+done
+echo 'Floating analog clock on both layers passed'
+cat > "$cfg/apps" <<'RULES'
+[app] (class=org.neonlightning.neonbox.run)
+[Workspace] {0}
+[Jump] {yes}
+[IconHidden] {yes}
+[FocusHidden] {yes}
+[Output] {HEADLESS-2}
+[Close] {yes}
+[end]
+RULES
+remote workspace 2
+"$qt" run >"$d/runlog" 2>&1 & w2=$!
+sleep .8
+remote list
+remote list |grep 'Workspace \* First'
+two=$(remote list|awk '/NeonBox Run/{print $1}')
+test -n "$two"
+remote output HEADLESS-1 "$two"
+sleep .4
+remote list|grep "HEADLESS-1 .*NeonBox Run"
+remote min "$two"
+sleep .2
+! grep -q '^# NeonBox Remember' "$cfg/apps" || exit 20
+remote activate "$two"
+sleep .3
+remote close "$two"
+sleep .5
+cat "$cfg/apps"
+grep -F '[Output] {HEADLESS-1}' "$cfg/apps"
+! grep -Fq '[Dimensions]' "$cfg/apps" || exit 21
+echo 'Workspace jump, selected close properties and minimize exclusion passed'
+: > "$cfg/apps"
+if [[ -x "$d/drag" ]]; then
+    "$qt" pager >"$d/pagerlog" 2>&1 & w1=$!
+    sleep .7
+    "$qt" run >"$d/runlog" 2>&1 & w2=$!
+    sleep .8
+    one=$(remote list |awk '/NeonBox Pager/{print $1}')
+    two=$(remote list |awk '/NeonBox Run/{print $1}')
+    test -n "$one" && test -n "$two" || exit 22
+    "$d/drag" 0 14 380 14 380
+    sleep .6
+    grim "$d/preview.png"
+    remote list | grep "^$two [*]"
+    "$d/drag" 0 110 378 110 378
+    sleep .15
+    remote list | grep "^$two [*]"
+    sleep .7
+    remote list | grep "^$one [*]"
+    "$d/drag" 0 460 378 460 378
+    sleep .25
+    remote list | grep "^$two [*]"
+    echo 'One-second temporary preview focus and restore passed'
+    "$d/drag" 0 14 380 14 380
+    sleep .7
+    "$d/drag" 1 110 378 110 378
+    sleep .4
+    remote list | grep "^$one [*]"
+    remote min "$one"
+    sleep .4
+    "$d/drag" 0 14 380 14 380
+    sleep .6
+    grim "$d/min-preview.png"
+    "$d/drag" 0 110 378 110 378
+    sleep .85
+    remote list | grep "^$one [*]"
+    "$d/drag" 1 110 378 110 378
+    sleep .4
+    remote list | grep "^$one [*]"
+    remote activate "$two"
+    sleep .3
+    echo 'Task previews preserve focus and restore minimized windows on click passed'
+    "$d/drag" 1 14 380 14 522
+    sleep .4
+    remote list | grep "^$two [*]"
+    "$d/drag" 1 14 491 14 491
+    sleep .4
+    remote list | grep "^$one [*]"
+    "$d/drag" 0 160 130 160 130
+    remote controls "$one"
+    sleep .3
+    "$d/drag" 0 212 265 212 265
+    sleep .3
+    grim "$d/monitors.png"
+    "$d/drag" 1 350 265 350 265
+    sleep .4
+    remote list | grep "HEADLESS-1 .*NeonBox Pager"
+    remote close "$one"
+    remote close "$two"
+    sleep .5
+    echo 'Drag task order, click target and native monitor menu passed'
+
+    # Select a title bar control without activating it. The picker must
+    # intercept the click and create a monitor-relative rule for that client.
+    "$qt" run >"$d/pick-run" 2>&1 & w1=$!
+    sleep .7
+    target=$(remote list | awk '/NeonBox Run/{print $1}')
+    test -n "$target"
+    "$qt" settings rules >"$d/pick-settings" 2>&1 & w2=$!
+    geometry() {
+        local id box
+        for i in {1..40};do
+            id=$(remote list | awk -v title="$1" 'index($0,title){print $1;exit}')
+            if [[ -n $id ]];then
+                box=$(remote inspect | awk -v id="$id" '$2==id && $7>0 && $8>0 {print $5,$6,$7,$8;exit}')
+                if [[ -n $box ]];then echo "$box";return;fi
+            fi
+            sleep .1
+        done
+        echo "Missing geometry for $1" >&2
+        return 1
+    }
+    sleep .5
+    click() {
+        "$d/drag" 1 "$1" "$2" "$1" "$2"
+        sleep .3
+    }
+    read -r x y w h < <(geometry 'NeonBox Settings')
+    click "$((x+88))" "$((y+h-75))"
+    grim "$d/picker.png"
+    read -r x y w h < <(geometry 'NeonBox Run')
+    click "$((x+w-10))" "$((y-10))"
+    remote list | grep "^$target .*NeonBox Run"
+    read -r x y w h < <(geometry 'Create a window rule')
+    click "$((x+76))" "$((y+h-23))"
+    grim "$d/inspector.png"
+    click "$((x+w-50))" "$((y+h-23))"
+    read -r x y w h < <(geometry 'NeonBox Settings')
+    click "$((x+w-55))" "$((y+h-23))"
+    grep -F '[app] (class=org\.neonlightning\.neonbox\.run)' "$cfg/apps"
+    grep -F '[Position] (UPPERLEFT)' "$cfg/apps"
+    grep -F '[Output] {HEADLESS-' "$cfg/apps"
+    grep -F '[Layer] {8}' "$cfg/apps"
+    remote close "$target"
+    remote close "$(remote list | awk '/NeonBox Settings/{print $1}')"
+    sleep .6
+    : > "$cfg/apps"
+    echo 'Window picker, click interception, property capture and rule insertion passed'
+fi
+if command -v wlr-randr >/dev/null; then
+    "$qt" displays >"$d/displayslog" 2>&1 & w1=$!
+    sleep .8
+    remote list
+    remote inspect
+    before=$(remote list|awk '/NeonBox Displays/{print $3}')
+    test -n "$before"
+    wlr-randr --output HEADLESS-1 --pos 0,0 --output HEADLESS-2 --pos 1280,0
+    sleep .6
+    remote list
+    remote inspect
+    remote list|grep -F "$before org.neonlightning.neonbox.displays"
+    echo '{"Desk":{"positions":{"HEADLESS-1":[1280,0,1280,720],"HEADLESS-2":[0,0,1280,720]},"login":true}}' > "$cfg/display-profiles.json"
+    sed -i 's/1280,720/1024,720/g' "$cfg/display-profiles.json"
+    "$qt" restore-displays
+    wlr-randr |grep -A20 '^HEADLESS-1 ' |sed '/^HEADLESS-2 /,$d' |grep 'Position: 0,0'
+    sed -i 's/1024,720/1280,720/g' "$cfg/display-profiles.json"
+    "$qt" restore-displays
+    wlr-randr |grep -A20 '^HEADLESS-1 ' |sed '/^HEADLESS-2 /,$d' |grep 'Position: 1280,0'
+    echo 'Matching layout restored and wrong display size skipped'
+    sleep .6
+    remote list|grep -F "$before org.neonlightning.neonbox.displays"
+    grim "$d/layout.png"
+    echo 'Placement editor follows connector through output swaps'
+    cat > "$cfg/display-profiles.json" <<'PROFILE'
+{"Portrait":{"login":true,
+"positions":{"HEADLESS-1":[576,0,1280,720],"HEADLESS-2":[0,0,576,1024]},
+"settings":{"HEADLESS-1":{"monitor":{},"mode":"1280x720","scale":1,"transform":"normal"},
+"HEADLESS-2":{"monitor":{},"mode":"1280x720","scale":1.25,"transform":"90"}}}}
+PROFILE
+    cp "$cfg/display-profiles.json" "$d/portrait"
+    for bad in 's/1280x720/1280x720@75.000Hz/' 's/"monitor":{}/"monitor":{"model":"other"}/' \
+               's/1.25/0/' 's/"90"/"invalid"/' 's/576,0/0,0/'; do
+        sed "$bad" "$d/portrait" > "$cfg/display-profiles.json"
+        "$qt" restore-displays
+        wlr-randr | grep 'Position: 1280,0'
+    done
+    cp "$d/portrait" "$cfg/display-profiles.json"
+    "$qt" restore-displays
+    wlr-randr > "$d/active"
+    grep 'Position: 576,0' "$d/active"
+    grep 'Transform: 90' "$d/active"
+    grep 'Scale: 1.250000' "$d/active"
+    sleep .7
+    remote list|grep -F "$before org.neonlightning.neonbox.displays"
+    kill -0 "$panel"
+    grim "$d/portrait.png"
+    echo 'Display mode, hardware and overlap checks plus rotation and scaling passed'
+    cat > "$cfg/display-profiles.json" <<'PROFILE'
+{"Single":{"login":true,"positions":{"HEADLESS-1":[0,0,1280,720],"HEADLESS-2":[]},
+"settings":{"HEADLESS-1":{"monitor":{},"mode":"1280x720","scale":1,"transform":"normal"},
+"HEADLESS-2":{"monitor":{},"enabled":false}}}}
+PROFILE
+    "$qt" restore-displays
+    test "$(wlr-randr |grep -c 'Enabled: yes')" = 1
+    sed -i 's/\[0,0,1280,720\]/[]/;s/"mode":"1280x720"/"enabled":false/' "$cfg/display-profiles.json"
+    "$qt" restore-displays
+    test "$(wlr-randr |grep -c 'Enabled: yes')" = 1
+    cp "$d/portrait" "$cfg/display-profiles.json"
+    "$qt" restore-displays
+    test "$(wlr-randr |grep -c 'Enabled: yes')" = 2
+    wlr-randr|grep 'Transform: 90'
+    kill -0 "$panel"
+    echo 'Display off, last display protection and re-enable passed'
+    sed -i 's|</keyboard>|<keybind key="q"><action name="VirtualOutputAdd" output_name="TV-5"/></keybind><keybind key="z"><action name="VirtualOutputRemove" output_name="TV-5"/></keybind></keyboard>|' "$cfg/rc.xml"
+    kill -HUP "$server"
+    sleep .5
+    wlrctl keyboard type q
+    sleep 1.6
+    grep 'TV-5' "$cfg/display-history.json"
+    grep '3 backgrounds 3 toolbars' "$d/log"
+    "$qt" run >"$d/tv-run" 2>&1 & w2=$!
+    sleep .7
+    remote mark "$(remote list|awk '/NeonBox Run/{print $1;exit}')"
+    remote join "$(remote list|awk '/NeonBox Displays/{print $1;exit}')"
+    remote output TV-5 "$(remote list|awk '/NeonBox Run/{print $1;exit}')"
+    sleep .65
+    test "$(remote list|grep -c 'TV-5 org.neonlightning')" = 2
+    wlrctl keyboard type z
+    sleep 1.3
+    ! wlr-randr |grep '^TV-5 '
+    wlr-randr --output HEADLESS-1 --pos 1100,0
+    wlrctl keyboard type q
+    sleep 1.6
+    wlr-randr |grep '^TV-5 '
+    wlr-randr |grep 'Position: 576,0'
+    test "$(grep -c '"output": "TV-5"' "$cfg/panels.json")" = 1
+    kill -0 "$panel" "$w1"
+    test "$(remote list|grep -c 'TV-5 org.neonlightning')" = 2
+    remote inspect |awk '$3>0{g[$3]++;n++} END{exit n!=2 || length(g)!=1}'
+    echo 'Reconnect restores the TV layout, windows, tabs and toolbar passed'
+    wlrctl keyboard type z
+    sleep 1.8
+    cat > "$cfg/display-profiles.json" <<'PROFILE'
+{"Mirror":{"login":true,"positions":{"HEADLESS-1":[0,0,1280,720],"HEADLESS-2":[0,0,1280,720]},
+"settings":{"HEADLESS-1":{"monitor":{},"mode":"1280x720","scale":1,"transform":"normal","primary":true},
+"HEADLESS-2":{"monitor":{},"mode":"1280x720","scale":1,"transform":"normal","mirror":"HEADLESS-1"}}}}
+PROFILE
+    "$qt" restore-displays
+    sleep 1.5
+    grep '"primary": "HEADLESS-1"' "$cfg/display-live.json"
+    test "$(wlr-randr |grep -c 'Position: 0,0')" = 2
+    grep '1 backgrounds 1 toolbars' "$d/log"
+    # An input caret and the seconds display can change between output frames.
+    # Request both captures together, then retry across a few refresh intervals.
+    for attempt in {1..6}; do
+        grim -o HEADLESS-1 "$d/mirror-1.png" & first=$!
+        grim -o HEADLESS-2 "$d/mirror-2.png" & second=$!
+        wait "$first"
+        wait "$second"
+        if cmp -s "$d/mirror-1.png" "$d/mirror-2.png"; then break; fi
+        sleep .12
+    done
+    cmp "$d/mirror-1.png" "$d/mirror-2.png"
+    echo 'Mirrored outputs display identical images and share a toolbar passed'
+fi
+style="$PWD/assets/styles/Signal Green"
+token=$(printf %s "$style"|base64 -w0|tr '+/' '-_'|tr -d '=')
+"$qt" apply-style "$token"
+grep -F "\"style\": \"$style\"" "$cfg/settings.json"
+if "$qt" apply-style invalid; then exit 23; fi
+echo 'Installed style switch and invalid selection rejection passed'

@@ -1,0 +1,106 @@
+#!/bin/bash
+# A private desktop, clipboard and mock media services. Never send input to the login session.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]]; then exec dbus-run-session "$self" --isolated; fi
+source tests/helpers/source-env
+binary=$NEONBOX_BINARY
+for tool in wlrctl wlr-randr wl-copy wl-paste gdbus; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool";exit 77; }
+done
+d=$(mktemp -d)
+cleanup(){
+    kill "$server" 2>/dev/null || :
+    wait || :
+    if [[ ${KEEP:-} == 1 ]]; then echo "$d";else rm -rf "$d";fi
+}
+export HOME=$d XDG_RUNTIME_DIR=$d WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2
+export WLR_RENDERER=pixman GSETTINGS_BACKEND=memory QT_QPA_PLATFORM=wayland
+unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+cfg="$d/.config/neonbox"
+mkdir -p "$d/.local/bin" "$cfg"
+ln -s "$binary" "$d/.local/bin/neonbox"
+cat > "$d/.local/bin/neonbox-audio" <<'MOCK'
+#!/bin/sh
+echo "$@" >>"$HOME/calls"
+case "$1" in
+subscribe) exec sleep 60;;
+get-sink-volume) echo 'Volume: 35%';;
+get-*mute) echo 'Mute: yes';;
+esac
+MOCK
+cp "$d/.local/bin/neonbox-audio" "$d/.local/bin/playerctl"
+chmod +x "$d/.local/bin/neonbox-audio" "$d/.local/bin/playerctl"
+echo '{"clipEnabled":true,"volumeStep":8,"cornerGuard":40,"zones":"quarters","zoneX":40,"zoneY":50}' >"$cfg/settings.json"
+printf '%s\n' 'None x :SnapToZone 1' 'None y :SnapToZone 4' 'None z :Move 50 40' 'None r :Resize 50 40' >"$cfg/keys"
+printf '%s\n' 'OnWindow Mouse8 :Raise' 'OnTitlebar Mouse6 :NextTab' >"$cfg/mouse"
+qt=./build/neonbox-qt
+native/session >"$d/log" 2>&1 &
+server=$!
+trap cleanup EXIT
+export WAYLAND_DISPLAY=wayland-0 LABWC_PID=$server
+for i in {1..80};do grep -q '2 backgrounds' "$d/log" && break; sleep .15; done
+grep -q '2 backgrounds' "$d/log"
+test -S "$d/wayland-0"
+grep -q 'button="Side"' "$cfg/rc.xml"
+grep -q 'direction="Left"' "$cfg/rc.xml"
+grep -q 'key="XF86AudioRaiseVolume"' "$cfg/rc.xml"
+grep -q 'key="W-C-4"' "$cfg/rc.xml"
+clip(){ gdbus call --session --dest org.neonlightning.NeonBox.Clipboard --object-path /Clipboard --method "org.neonlightning.NeonBox.Clipboard.$1" "${@:2}"; }
+printf 'One' | wl-copy
+for i in {1..40}; do clip history | grep -q One && break;sleep .1;done
+clip history|grep One
+printf 'Two'|wl-copy
+for i in {1..40}; do clip history | grep -q Two && break;sleep .1;done
+clip history|grep "'Two', 'One'"
+clip publish 'private' true | grep true
+sleep .2
+if clip history|grep -q private; then exit 1;fi
+clip change pin One|grep true
+clip change clear ''|grep true
+clip pinned|grep One
+if clip history|grep -q Two; then exit 1;fi
+echo 'Wayland history, sensitive flag, favorite and clear passed'
+for action in louder mute micmute play-pause next previous stop;do "$qt" media "$action"; done
+for i in {1..40};do grep -qx stop "$d/calls" && break; sleep .1; done
+grep -x 'set-sink-volume @DEFAULT_SINK@ 43%' "$d/calls"
+grep -x 'set-source-mute @DEFAULT_SOURCE@ toggle' "$d/calls"
+for action in play-pause next previous stop;do grep -qx "$action" "$d/calls";done
+echo 'Volume step, microphone and playback actions passed'
+move(){ wlrctl pointer move "$1" "$2";sleep .08; }
+where(){
+    "$qt" run >"$d/run" 2>&1 & client=$!
+    sleep .65
+    "$qt" remote list |grep "$1 org.neonlightning.neonbox.run"
+    kill "$client"; wait "$client" || :
+    sleep .12
+}
+move 0 -2000;move 0 360;move -3000 0;move 1250 0
+move 0 -321;move 90 0;where HEADLESS-2
+move 0 1;move 90 0;where HEADLESS-1
+move 0 641; move -180 0;where HEADLESS-1
+move 0 -2;move -180 0;where HEADLESS-2
+echo 'Horizontal corner guard and 40 pixel boundary passed'
+"$qt" run >"$d/run" 2>&1 & client=$!
+sleep .7
+geometry(){ "$qt" remote inspect|awk '/^G /{print $5,$6,$7,$8;exit}'; }
+read -r x y w h <<<"$(geometry)"
+wlrctl keyboard type z;sleep .4
+test "$(geometry)" = "$((x+50)) $((y+40)) $w $h"
+wlrctl keyboard type r;sleep .4
+test "$(geometry)" = "$((x+50)) $((y+40)) $((w+50)) $((h+40))"
+wlrctl keyboard type x;sleep .45
+read -r x y w h <<<"$(geometry)"
+(( x<10 && y<60 && w>480 && w<=512 && h<360 ))
+wlrctl keyboard type y;sleep .45
+read -r x y w h <<<"$(geometry)"
+(( x>=512 && y>=340 && w>730 && w<=768 && h<360 ))
+kill "$client"; wait "$client" || :
+echo 'Fluxbox movement, resize, mouse bindings and asymmetric quarters passed'
+wlr-randr --output HEADLESS-2 --pos 0,0 --output HEADLESS-1 --pos 0,720
+sleep .9
+move -3000 0;move 360 0;move 0 -3000;move 0 705;move -340 0;move 0 90
+where HEADLESS-2
+move 50 0;move 0 90;where HEADLESS-1
+echo 'Vertical corner guard passed'

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Run installed native Wayland games on a disposable two-output session.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+case ${1:-} in
+    openttd|freedoom) ;;
+    *) echo 'Usage: tests/game openttd|freedoom' >&2; exit 2 ;;
+esac
+root=$PWD
+out=$(mktemp -d "$root/build/game-$1.XXXXXXXX")
+echo "Game logs and captures in $out"
+cd build/private
+test -f .private
+d=$(mktemp -d)
+cleanup(){
+    if [[ -n ${server:-} ]];then
+        kill -TERM -- "-$server" 2>/dev/null || :
+        wait "$server" || :
+    fi
+    if ! mountpoint -q "$d/doc";then rm -rf --one-file-system -- "$d";fi
+}
+trap cleanup EXIT
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_DATA_HOME=$d/.local/share XDG_STATE_HOME=$d/.state XDG_CACHE_HOME=$d/.cache
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=${GAME_RENDERER:-pixman}
+export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system GSETTINGS_BACKEND=memory
+mkdir -p "$XDG_CONFIG_HOME/neonbox"
+echo '[{"screen":0,"edge":"bottom","width":100,"order":["menu"]},{"screen":1,"edge":"bottom","width":100,"order":["menu"]}]' >"$XDG_CONFIG_HOME/neonbox/panels.json"
+setsid native/session >"$out/session.log" 2>&1 & server=$!
+for i in {1..100};do test ! -s "$XDG_CONFIG_HOME/neonbox/panel.pid" || break;sleep .15;done
+test -s "$XDG_CONFIG_HOME/neonbox/panel.pid" || { tail -12 "$out/session.log";exit 1; }
+test -S "$d/wayland-0"
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland SDL_VIDEODRIVER=wayland SDL_VIDEO_DRIVER=wayland SDL_AUDIODRIVER=dummy SDL_AUDIO_DRIVER=dummy
+sleep 1
+python3 -B "$root/tests/helpers/game.py" "$1" "$out"

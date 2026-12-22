@@ -1,0 +1,59 @@
+# Sourced by build-private after building with the private SDK.
+sdk=$NEONBOX_COMPAT_SDK
+if ! command -v patchelf >/dev/null;then
+    archive=$NEONBOX_SOURCES/patchelf_0.18.0.orig.tar.gz
+    if [[ ! -f $archive ]];then
+        [[ ${NEONBOX_OFFLINE:-0} != 1 ]] || { echo "Offline build needs $archive" >&2; exit 1; }
+        tmp=$(mktemp "$NEONBOX_SOURCES/.patchelf.XXXXXXXX")
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 \
+            https://deb.debian.org/debian/pool/main/p/patchelf/patchelf_0.18.0.orig.tar.gz -o "$tmp"
+    else
+        tmp=$archive
+    fi
+    echo "1451d01ee3a21100340aed867d0b799f46f0b1749680028d38c3f5d0128fb8a7  $tmp" | sha256sum -c -
+    if [[ $tmp != "$archive" ]];then mv "$tmp" "$archive";fi
+    mkdir -p "$sdk/src/patchelf"
+    tar xf "$archive" -C "$sdk/src/patchelf" --strip-components=1
+    c++ -std=c++17 -D_FILE_OFFSET_BITS=64 "$sdk/src/patchelf/src/patchelf.cc" -o "$sdk/bin/patchelf"
+fi
+mkdir -p "$out/system-plugins/platformthemes"
+if [[ ${NEONBOX_SYSTEM_THEME:-ON} == ON ]] && grep -q '^build neonbox-theme:' "$sdk/platformtheme-build/build.ninja";then
+    install -m755 "$sdk/platformtheme-build/plugins/platformthemes/libneonbox.so" "$out/system-plugins/platformthemes/"
+fi
+cp -a "$sdk"/lib/lib*.so* "$out/lib/"
+mkdir -p "$out/lib/pipewire-0.3" "$out/lib/spa-0.2" "$out/share/pipewire"
+cp "$sdk/lib/pipewire-0.3"/libpipewire-module-{protocol-native,client-node,client-device,adapter,metadata,session-manager}.so "$out/lib/pipewire-0.3/"
+cp -a "$sdk/lib/spa-0.2/support" "$out/lib/spa-0.2/"
+cp "$sdk/share/pipewire/client.conf" "$out/share/pipewire/"
+cp -L "$sdk/Qt/lib"/libQt6{Core,DBus,Concurrent,Gui,Network,Svg,WaylandClient,WaylandEglClientHwIntegration,Widgets,OpenGL}.so.6 \
+    "$sdk/Qt/lib"/libicu{data,i18n,uc}.so.73 "$out/lib/"
+cp -a "$sdk"/plugins/. "$out/plugins/"
+mkdir -p "$out/plugins"/{platforms,wayland-graphics-integration-client}
+cp "$sdk/Qt/plugins/platforms"/libq{wayland-generic,wayland-egl,offscreen}.so "$out/plugins/platforms/"
+cp -a "$sdk/Qt/plugins"/{imageformats,iconengines,wayland-decoration-client} "$out/plugins/"
+cp "$sdk/Qt/plugins/wayland-shell-integration/libxdg-shell.so" "$out/plugins/wayland-shell-integration/"
+cp "$sdk/Qt/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" "$out/plugins/wayland-graphics-integration-client/"
+# Meson discards build-time search paths on install. Resolve direct dependencies
+# relative to each consumer, including programs launched outside native/session.
+for tool in "$out"/{bin,lock,libexec}/*; do
+    [[ -f "$tool" ]] || continue
+    patchelf --set-rpath '$ORIGIN/../lib' "$tool"
+done
+for library in "$out"/lib/lib{liftoff,wayland-cursor,wayland-egl}.so;do
+    patchelf --set-rpath '$ORIGIN' "$(realpath "$library")"
+done
+printf '[Paths]\nPrefix=..\nPlugins=plugins\n' >"$out/build/qt.conf"
+cp "$src/compat.sha256" "$out/"
+for dir in "$sdk"/src/*;do
+    mkdir -p "$out/licenses/${dir##*/}"
+    for file in "$dir"/{COPYING*,LICENSE*};do
+        if [[ -e $file ]];then cp -a "$file" "$out/licenses/${dir##*/}/";fi
+    done
+done
+# PipeWire modules can depend on sibling modules as well as the private library.
+for module in "$out"/lib/pipewire-0.3/*.so; do
+    patchelf --set-rpath '$ORIGIN:$ORIGIN/..' "$module"
+done
+for module in "$out"/lib/spa-0.2/support/*.so; do
+    patchelf --set-rpath '$ORIGIN/../..' "$module"
+done

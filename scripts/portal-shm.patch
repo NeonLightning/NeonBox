@@ -1,0 +1,70 @@
+--- a/src/screencast/screencast.c
++++ b/src/screencast/screencast.c
+@@ -199,3 +199,5 @@
+-	if (cast->screencopy_frame_info[WL_SHM].format == DRM_FORMAT_INVALID ||
+-			(cast->ctx->state->screencast_version >= 3 &&
+-			 cast->screencopy_frame_info[DMABUF].format == DRM_FORMAT_INVALID)) {
++	// Software renderers can offer only shared memory even with screencopy v3.
++	if (!cast->ctx->gbm || cast->screencopy_frame_info[DMABUF].format == DRM_FORMAT_INVALID) {
++		cast->avoid_dmabufs = true;
++	}
++	if (cast->screencopy_frame_info[WL_SHM].format == DRM_FORMAT_INVALID) {
+@@ -551,1 +553,3 @@
+-				cast = sess->screencast_data.screencast_instance;
++				cast = sess->screencast_data.screencast_instance;
++				// Keep the selected session for the persistence fields in the reply.
++				break;
+--- a/src/screenshot/screenshot.c
++++ b/src/screenshot/screenshot.c
+@@ -1 +1,4 @@
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
+ #include <errno.h>
+@@ -20,2 +20,3 @@
+-			"grim",
+-			"--",
++			"neonbox-qt",
++			"capture",
++			"portal",
+@@ -25 +26 @@
+-		execvp("grim", argv);
++		execvp("neonbox-qt", argv);
+@@ -45,3 +46 @@
+-		char cmd[strlen(path) + 25];
+-		snprintf(cmd, sizeof(cmd), "grim -g \"$(slurp)\" -- %s", path);
+-		execl("/bin/sh", "/bin/sh", "-c", cmd, NULL);
++		execlp("neonbox-qt", "neonbox-qt", "capture", "region", path, NULL);
+@@ -119,8 +121,16 @@
+-	// TODO: choose a better path
+-	const char path[] = "/tmp/out.png";
+-	if (interactive && !exec_screenshooter_interactive(path)) {
+-		return -1;
+-	}
+-	if (!interactive && !exec_screenshooter(path)) {
+-		return -1;
+-	}
++	char path[] = "/tmp/neonbox-shot-XXXXXX.png";
++	int fd = mkstemps(path, 4);
++	if (fd < 0) {
++		int error = errno;
++		xdpw_request_destroy(req);
++		return -error;
++	}
++	close(fd);
++	bool captured = interactive ? exec_screenshooter_interactive(path) : exec_screenshooter(path);
++	xdpw_request_destroy(req);
++	if (!captured) {
++		unlink(path);
++		return sd_bus_reply_method_return(msg, "ua{sv}", 1u, 0);
++	}
++
++	// Only a completed, explicitly accepted capture gets a result URI.
+@@ -163 +173 @@
+-		execl("/bin/sh", "/bin/sh", "-c", "grim -g \"$(slurp -p)\" -t ppm -", NULL);
++		execlp("neonbox-qt", "neonbox-qt", "capture", "pixel", "-", NULL);
+@@ -256 +266,3 @@
+-	if (!exec_color_picker(&pixel)) {
++	bool picked = exec_color_picker(&pixel);
++	xdpw_request_destroy(req);
++	if (!picked) {

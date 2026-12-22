@@ -1,0 +1,23 @@
+[All features](../README.md) · [Desktop overview](../desktop.md)
+
+# Focus, Alt+Tab and workspaces
+
+In **Settings → Windows**, choose **ClickToFocus** to keep typing in the current window while moving the pointer. **FocusUnderMouse** follows pointer movement. **StrictMouseFocus** also focuses a newly exposed window beneath a stationary pointer. **Raise on focus** determines whether the newly focused window comes to the front.
+
+## Switch windows
+
+Choose **Window switcher** and select **Window thumbnails**, **Text list** or **No overlay**. For a local list enable **Only windows on the focused monitor** and clear **Include other workspaces**. Decide whether to skip minimized windows. Temporary raising and outlining help identify the selection.
+
+Hold Alt and tap Tab. Shift reverses direction. Release Alt to accept or press Esc to cancel. If a window still never appears, check [FocusHidden](rules.md).
+
+## Workspaces
+
+Name or add desktops in **Settings → Workspaces**. Use `neonbox-pager` to see the window list or `neonbox-remote workspace 2` to switch to the second workspace. The numbers used in [application rules](rules.md) start at zero.
+
+**Arrange windows** on the desktop menu acts on the focused output and current workspace. Grid, rows, columns, cascade and the four stack layouts respect the usable area. Stack layouts place the focused window opposite the stack. Groups occupy a single cell. Minimized, shaded, fullscreen, sticky and special-layer windows are skipped. Applications can impose a minimum size larger than a cell. Undo restores the preceding geometry and maximization state. It does not reattach a window to a previous snap region.
+
+## Implementation and verification
+
+Source files include [src/settings/settings.cpp](../../src/settings/settings.cpp), [src/shell/main.cpp](../../src/shell/main.cpp), [src/shell/utilities.cpp](../../src/shell/utilities.cpp).
+
+Related checks include [test-features](../../tests/test-features), [test-syntax](../../tests/test-syntax). See the [test guide](../../tests/README.md) for dependencies and scope.

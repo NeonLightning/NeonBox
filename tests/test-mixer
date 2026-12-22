@@ -1,0 +1,74 @@
+#!/bin/bash
+# Run against disposable audio servers after build-private.
+set -eu
+cd "$(dirname "$0")/.."
+case ${1:-} in
+    pipewire|pulse) ;;
+    *) echo "Usage: $0 pipewire|pulse" >&2; exit 2 ;;
+esac
+d=$(mktemp -d /tmp/neonbox-mixer.XXXXXXXX)
+export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_STATE_HOME=$d/.state XDG_DATA_HOME=$d/.local/share QT_QPA_PLATFORM=offscreen
+unset WAYLAND_DISPLAY DISPLAY PULSE_SERVER PIPEWIRE_REMOTE QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH
+trap 'rm -rf "$d"' EXIT
+
+unset PIPEWIRE_RUNTIME_DIR PIPEWIRE_CORE PIPEWIRE_CONFIG_DIR PIPEWIRE_CONFIG_NAME PULSE_RUNTIME_PATH PULSE_CLIENTCONFIG
+export backend=$1
+dbus-run-session bash -se <<'INNER'
+ulimit -c 0
+if [ "$backend" = pipewire ]; then
+    wireplumber --version | grep -Eq 'Compiled with libwireplumber 0\.5\.' || { echo "Fixture requires WirePlumber 0.5"; exit 1; }
+    mkdir -p "$HOME/.config/wireplumber/wireplumber.conf.d"
+    echo 'wireplumber.profiles = { main = { monitor.alsa = disabled monitor.bluez = disabled monitor.v4l2 = disabled monitor.libcamera = disabled } }' >"$HOME/.config/wireplumber/wireplumber.conf.d/90-test.conf"
+    mkdir -p "$HOME/.config/pipewire/pipewire.conf.d"
+    echo 'context.spa-libs = { audiotestsrc = audiotestsrc/libspa-audiotestsrc }' > "$HOME/.config/pipewire/pipewire.conf.d/fixture.conf"
+    pipewire >"$HOME/pipewire.log" 2>&1 & pw=$!
+    cleanup() {
+        kill ${play:-} ${record:-} 2>/dev/null || :
+        if [ -n "${wp:-}" ]; then
+            kill -INT "$wp" 2>/dev/null || :
+            wait "$wp" || :
+        fi
+        kill "$pw" 2>/dev/null || :
+        wait || :
+    }
+    trap cleanup EXIT
+    for i in {1..60};do test -S "$HOME/pipewire-0" && break;sleep .1;done
+    wireplumber >"$HOME/wp.log" 2>&1 & wp=$!
+    sleep 1
+    for n in a b;do
+    pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=neonbox.test.$n node.description=Speaker-$n media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] adapter.auto-port-config={ mode=dsp monitor=true position=preserve } }"
+    pw-cli create-node adapter "{ factory.name=audiotestsrc node.name=neonbox.test.mic$n node.description=Microphone-$n media.class=Audio/Source priority.session=2000 audio.channels=2 object.linger=true audio.position=[ FL FR ] adapter.auto-port-config={ mode=dsp monitor=true position=preserve } }"
+    done
+    sleep 1
+    pw-cat -p --target=neonbox.test.b --raw - </dev/zero >"$HOME/playlog" 2>&1 & play=$!
+    pw-cat -r --target=neonbox.test.micb --raw - >/dev/null 2>"$HOME/reclog" & record=$!
+    sleep .5
+else
+cat >"$HOME/pulse.pa" <<EOF
+load-module module-native-protocol-unix socket=$HOME/native
+load-module module-null-sink sink_name=neonbox.test.a
+load-module module-null-sink sink_name=neonbox.test.b
+load-module module-null-source source_name=neonbox.test.mica
+load-module module-null-source source_name=neonbox.test.micb
+EOF
+pulseaudio ${PULSE_MODULE_PATH:+--dl-search-path="$PULSE_MODULE_PATH"} --daemonize=no -nF "$HOME/pulse.pa" --exit-idle-time=-1 --use-pid-file=no >"$HOME/pa.log" 2>&1 & pa=$!
+trap 'kill "$pa" 2>/dev/null || :;wait || :' EXIT
+for i in {1..60};do test -S "$HOME/native" && break;sleep .1;done
+test -S "$HOME/native" || { tail "$HOME/pa.log";exit 1; }
+export PULSE_SERVER="unix:$HOME/native"
+fi
+touch "$HOME/.neonbox-mixer-test"
+build/private/build/neonbox-mixer --check-mixer
+if [[ $backend == pipewire ]] && ! readelf -d build/private/build/neonbox-audio | grep -q libpulse;then
+    helper=build/private/build/neonbox-audio
+    "$helper" set-default-sink neonbox.test.b
+    test "$("$helper" get-default-sink)" = neonbox.test.b
+    "$helper" set-sink-volume @DEFAULT_SINK@ 43%
+    "$helper" get-sink-volume @DEFAULT_SINK@ | grep -Fx '43%'
+    "$helper" -f json list sinks | grep -q neonbox.test.b
+    before=$("$helper" get-sink-mute @DEFAULT_SINK@)
+    "$helper" set-sink-mute @DEFAULT_SINK@ toggle
+    test "$("$helper" get-sink-mute @DEFAULT_SINK@)" != "$before"
+    echo "PipeWire helper controls passed"
+fi
+INNER

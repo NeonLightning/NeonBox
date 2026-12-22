@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Never measure or launch clients on the user's running desktop.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+helper="$PWD/tests/helpers/profile.py"
+cd build/private
+test -f .private
+d=$(mktemp -d)
+cleanup(){
+    if [[ -n ${server:-} ]];then
+        kill -TERM -- "-$server" 2>/dev/null || :
+        wait "$server" || :
+    fi
+    # Portal workers and the panel can finish writing after the bus exits.
+    for i in {1..50};do
+        if ! mountpoint -q "$d/doc" && rm -rf --one-file-system -- "$d" 2>/dev/null;then return;fi
+        sleep .1
+    done
+    echo "Could not remove temporary profile $d" >&2
+    return 1
+}
+trap cleanup EXIT
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_DATA_HOME=$d/.local/share XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system GSETTINGS_BACKEND=memory
+started=$(date +%s%N)
+setsid native/session >"$d/log" 2>&1 & server=$!
+for i in {1..600};do test -s "$d/.config/neonbox/panel.pid" && break;sleep .02;done
+test -s "$d/.config/neonbox/panel.pid" || { tail "$d/log" >&2;exit 1; }
+export PROFILE_START_MS=$(( ($(date +%s%N) - started) / 1000000 ))
+PROFILE_SID=$server WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland python3 -B "$helper" "$@"

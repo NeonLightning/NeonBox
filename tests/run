@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Keep the suites serial. Several build and exercise the same installation.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+quick=(doctor renderer user-install associations portable)
+private=("${quick[@]}" package borderless private)
+source_tests=(standalone desktop session syntax fluxbox compatibility handover features)
+extra=(choosers profile-writes mixer:pipewire mixer:pulse distributions)
+tasks=()
+build=false
+seconds=${NEONBOX_TEST_TIMEOUT:-300}
+[[ $seconds =~ ^[1-9][0-9]*$ ]] || { echo 'Expected positive timeout in seconds' >&2; exit 2; }
+for name in "$@"; do
+    case $name in
+        --build) build=true ;;
+        --list) printf '%s\n' docs "${private[@]}" "${source_tests[@]}" "${extra[@]}" menu recovery; exit ;;
+        --help) echo 'Usage: tests/run [--build] [quick|private|source|all|NAME ...]'; exit ;;
+        quick) tasks+=("${quick[@]}") ;;
+        private) tasks+=("${private[@]}") ;;
+        source) tasks+=("${source_tests[@]}") ;;
+        all) tasks+=(docs "${private[@]}" "${source_tests[@]}" "${extra[@]}") ;;
+        mixer:pipewire|mixer:pulse) tasks+=("$name") ;;
+        *)
+            [[ $name =~ ^[a-z][a-z-]*$ && -x tests/test-$name && $name != mixer ]] ||
+                { echo "Unknown suite $name. See tests/run --list" >&2; exit 2; }
+            tasks+=("$name") ;;
+    esac
+done
+if (( ! ${#tasks[@]} ));then tasks=("${quick[@]}");fi
+mkdir -p build/test-results
+out=$(mktemp -d build/test-results/run.XXXXXXXX)
+echo "Logs in $out"
+if $build;then
+    ./build-auto 2>&1 | tee "$out/build.log"
+    for name in "${source_tests[@]}";do
+        if [[ " ${tasks[*]} " == *" $name "* ]];then
+            cmake -S . -B build -G Ninja 2>&1 | tee "$out/configure.log"
+            cmake --build build --parallel "${JOBS:-4}" 2>&1 | tee "$out/source.log"
+            break
+        fi
+    done
+fi
+declare -A seen
+failed=0 skipped=0
+printf 'suite\tresult\tstatus\tseconds\n' >"$out/results.tsv"
+for name in "${tasks[@]}";do
+    [[ -z ${seen[$name]:-} ]] || continue
+    seen[$name]=1
+    cmd=("tests/test-${name%%:*}")
+    if [[ $name == *:* ]];then cmd+=("${name#*:}");fi
+    start=$SECONDS
+    status=0
+    timeout -k 10 "$seconds" "${cmd[@]}" >"$out/$name.log" 2>&1 || status=$?
+    case $status in
+        0) result=PASS ;;
+        77) result=SKIP; skipped=$((skipped+1)) ;;
+        *) result=FAIL; failed=$((failed+1)) ;;
+    esac
+    printf '%s\t%s\t%d\t%d\n' "$name" "$result" "$status" "$((SECONDS-start))" | tee -a "$out/results.tsv"
+    if ((status));then tail -8 "$out/$name.log";fi
+done
+echo "${#seen[@]} suites, $failed failed, $skipped skipped"
+(( failed == 0 )) || exit 1
+(( skipped == 0 )) || exit 77

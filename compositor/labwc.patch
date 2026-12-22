@@ -1,0 +1,201 @@
+diff -urN labwc-0.8.3/include/labwc.h patched/include/labwc.h
+--- labwc-0.8.3/include/labwc.h	2025-02-21 14:23:11.000000000 -0600
++++ patched/include/labwc.h	2026-12-20 12:59:46.318351868 -0600
+@@ -236,6 +236,8 @@
+ 	struct wl_event_loop *wl_event_loop;  /* Can be used for timer events */
+ 	struct wlr_renderer *renderer;
+ 	struct wlr_allocator *allocator;
++	struct wlr_backend *secondary;
++	struct wlr_allocator *secondary_alloc;
+ 	struct wlr_backend *backend;
+ 	struct headless {
+ 		struct wlr_backend *backend;
+diff -urN labwc-0.8.3/include/ssd.h patched/include/ssd.h
+--- labwc-0.8.3/include/ssd.h	2025-02-21 14:23:11.000000000 -0600
++++ patched/include/ssd.h	2026-12-20 12:46:35.769161302 -0600
+@@ -29,9 +29,11 @@
+ 	LAB_SSD_BUTTON_WINDOW_MENU,
+ 	LAB_SSD_BUTTON_SHADE,
+ 	LAB_SSD_BUTTON_OMNIPRESENT,
++	LAB_SSD_BUTTON_LHALF,
++	LAB_SSD_BUTTON_RHALF,
+ 	/* only for internal use */
+ 	LAB_SSD_BUTTON_FIRST = LAB_SSD_BUTTON_CLOSE,
+-	LAB_SSD_BUTTON_LAST = LAB_SSD_BUTTON_OMNIPRESENT,
++	LAB_SSD_BUTTON_LAST = LAB_SSD_BUTTON_RHALF,
+ 	LAB_SSD_BUTTON,
+ 
+ 	LAB_SSD_PART_TITLEBAR,
+diff -urN labwc-0.8.3/include/view.h patched/include/view.h
+--- labwc-0.8.3/include/view.h	2025-02-21 14:23:11.000000000 -0600
++++ patched/include/view.h	2026-12-20 12:46:35.769161302 -0600
+@@ -159,6 +159,7 @@
+ };
+ 
+ struct view {
++    unsigned flux_id, flux_group;
+ 	struct server *server;
+ 	enum view_type type;
+ 	const struct view_impl *impl;
+diff -urN labwc-0.8.3/src/config/mousebind.c patched/src/config/mousebind.c
+--- labwc-0.8.3/src/config/mousebind.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/config/mousebind.c	2026-12-20 12:46:35.769161302 -0600
+@@ -118,7 +118,11 @@
+ 		return LAB_SSD_BUTTON_WINDOW_ICON;
+ 	} else if (!strcasecmp(str, "Shade")) {
+ 		return LAB_SSD_BUTTON_SHADE;
+-	} else if (!strcasecmp(str, "AllDesktops")) {
++	} else if (!strcasecmp(str, "LHalf")) {
++        return LAB_SSD_BUTTON_LHALF;
++    } else if (!strcasecmp(str, "RHalf")) {
++        return LAB_SSD_BUTTON_RHALF;
++    } else if (!strcasecmp(str, "AllDesktops")) {
+ 		return LAB_SSD_BUTTON_OMNIPRESENT;
+ 	} else if (!strcasecmp(str, "Titlebar")) {
+ 		return LAB_SSD_PART_TITLEBAR;
+diff -urN labwc-0.8.3/src/config/rcxml.c patched/src/config/rcxml.c
+--- labwc-0.8.3/src/config/rcxml.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/config/rcxml.c	2026-12-20 12:46:35.769161302 -0600
+@@ -176,7 +176,11 @@
+ 			type = LAB_SSD_BUTTON_CLOSE;
+ 		} else if (!strcmp(identifier, "shade")) {
+ 			type = LAB_SSD_BUTTON_SHADE;
+-		} else if (!strcmp(identifier, "desk")) {
++		} else if (!strcmp(identifier, "lhalf")) {
++            type = LAB_SSD_BUTTON_LHALF;
++        } else if (!strcmp(identifier, "rhalf")) {
++            type = LAB_SSD_BUTTON_RHALF;
++        } else if (!strcmp(identifier, "desk")) {
+ 			type = LAB_SSD_BUTTON_OMNIPRESENT;
+ 		} else {
+ 			wlr_log(WLR_ERROR, "invalid titleLayout identifier '%s'",
+diff -urN labwc-0.8.3/src/main.c patched/src/main.c
+--- labwc-0.8.3/src/main.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/main.c	2026-12-20 12:46:35.773161408 -0600
+@@ -13,6 +13,8 @@
+ #include "theme.h"
+ #include "menu/menu.h"
+ 
++#include "neonbox.inc"
++
+ struct rcxml rc = { 0 };
+ 
+ static const struct option long_options[] = {
+@@ -224,7 +226,9 @@
+ 	};
+ 	wl_event_loop_add_idle(server.wl_event_loop, idle_callback, &idle_ctx);
+ 
+-	wl_display_run(server.wl_display);
++	flux_init(&server);
++    wl_display_run(server.wl_display);
++    flux_finish();
+ 
+ 	session_shutdown(&server);
+ 
+diff -urN labwc-0.8.3/src/output.c patched/src/output.c
+--- labwc-0.8.3/src/output.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/output.c	2026-12-20 12:59:46.322351976 -0600
+@@ -463,7 +463,16 @@
+ 	 * Configures the output created by the backend to use our allocator
+ 	 * and our renderer. Must be done once, before committing the output
+ 	 */
+-	if (!wlr_output_init_render(wlr_output, server->allocator,
++	struct wlr_allocator *alloc = server->allocator;
++	if (server->secondary && wlr_output->backend == server->secondary) {
++		if (!server->secondary_alloc) {
++			server->secondary_alloc = wlr_allocator_autocreate(server->secondary, server->renderer);
++		}
++		alloc = server->secondary_alloc;
++		if (!alloc) return;
++		if (!strcmp(wlr_output->name, "Virtual-1")) wlr_output_set_name(wlr_output, "Virtual-2");
++	}
++	if (!wlr_output_init_render(wlr_output, alloc,
+ 			server->renderer)) {
+ 		wlr_log(WLR_ERROR, "unable to init output renderer");
+ 		return;
+diff -urN labwc-0.8.3/src/server.c patched/src/server.c
+--- labwc-0.8.3/src/server.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/server.c	2026-12-20 12:59:46.318351868 -0600
+@@ -5,6 +5,8 @@
+ #include <string.h>
+ #include <sys/wait.h>
+ #include <wlr/backend/headless.h>
++#include <wlr/backend/drm.h>
++#include <wlr/backend/session.h>
+ #include <wlr/backend/multi.h>
+ #include <wlr/types/wlr_data_control_v1.h>
+ #include <wlr/types/wlr_drm.h>
+@@ -468,6 +470,18 @@
+ 		exit(EXIT_FAILURE);
+ 	}
+ 
++	/* Software-only QEMU cards cannot share DMA buffers. */
++	const char *extra = getenv("NEONBOX_SECOND_DRM");
++	if (extra && server->session) {
++		struct wlr_device *dev = wlr_session_open_file(server->session, extra);
++		if (dev) {
++			server->secondary = wlr_drm_backend_create(server->session, dev, NULL);
++			if (server->secondary) {
++				wlr_multi_backend_add(server->backend, server->secondary);
++			}
++		}
++	}
++
+ 	/* Create headless backend to enable adding virtual outputs later on */
+ 	wlr_multi_for_each_backend(server->backend,
+ 		get_headless_backend, &server->headless.backend);
+@@ -753,6 +767,7 @@
+ 	}
+ 	wl_display_destroy_clients(server->wl_display);
+ 	wlr_backend_destroy(server->backend);
++	if (server->secondary_alloc) wlr_allocator_destroy(server->secondary_alloc);
+ 	wlr_allocator_destroy(server->allocator);
+ 	wlr_renderer_destroy(server->renderer);
+ 	seat_finish(server);
+diff -urN labwc-0.8.3/src/ssd/ssd.c patched/src/ssd/ssd.c
+--- labwc-0.8.3/src/ssd/ssd.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/ssd/ssd.c	2026-12-20 12:46:35.769161302 -0600
+@@ -373,7 +373,7 @@
+ 	}
+ 	if (whole == LAB_SSD_BUTTON) {
+ 		return candidate >= LAB_SSD_BUTTON_CLOSE
+-			&& candidate <= LAB_SSD_BUTTON_OMNIPRESENT;
++			&& candidate <= LAB_SSD_BUTTON_LAST;
+ 	}
+ 	if (whole == LAB_SSD_PART_TITLEBAR) {
+ 		return candidate >= LAB_SSD_BUTTON_CLOSE
+diff -urN labwc-0.8.3/src/theme.c patched/src/theme.c
+--- labwc-0.8.3/src/theme.c	2025-02-21 14:23:11.000000000 -0600
++++ patched/src/theme.c	2026-12-20 12:46:35.769161302 -0600
+@@ -334,7 +334,17 @@
+ 		.state_set = 0,
+ 		.fallback_button = (const char[]){ 0x33, 0x3f, 0x1e, 0x1e, 0x3f, 0x33 },
+ 	}, {
+-		.name = "menu_hover",
++		.name = "lhalf", .type = LAB_SSD_BUTTON_LHALF,
++        .fallback_button = (const char[]){63,39,39,39,39,63},
++    }, {
++        .name = "rhalf", .type = LAB_SSD_BUTTON_RHALF,
++        .fallback_button = (const char[]){63,57,57,57,57,63},
++    }, {
++        .name = "lhalf_hover", .type = LAB_SSD_BUTTON_LHALF, .state_set = LAB_BS_HOVERD,
++    }, {
++        .name = "rhalf_hover", .type = LAB_SSD_BUTTON_RHALF, .state_set = LAB_BS_HOVERD,
++    }, {
++        .name = "menu_hover",
+ 		.type = LAB_SSD_BUTTON_WINDOW_MENU,
+ 		.state_set = LAB_BS_HOVERD,
+ 		/* no fallback (non-hover variant is used instead) */
+@@ -1360,7 +1370,11 @@
+ static int
+ get_titlebar_height(struct theme *theme)
+ {
+-	int h = MAX(font_height(&rc.font_activewindow),
++	if (!rc.show_title && wl_list_empty(&rc.title_buttons_left)
++            && wl_list_empty(&rc.title_buttons_right)) {
++        return MAX(1, theme->window_button_height);
++    }
++    int h = MAX(font_height(&rc.font_activewindow),
+ 		font_height(&rc.font_inactivewindow));
+ 	if (h < theme->window_button_height) {
+ 		h = theme->window_button_height;

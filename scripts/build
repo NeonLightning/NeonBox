@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+src=$PWD
+. "$src/build-options"
+mkdir -p ~/build-flux
+cd ~/build-flux
+archive=labwc_0.8.3.orig.tar.gz
+test -f "$archive" || NEONBOX_SOURCES="$PWD" "$src/fetch-sources" labwc
+echo "746be2ff2d0c0c0b795c97fa24c7058f75586685c88a1194c243b6a846f938a5  $archive" | sha256sum -c -
+mkdir -p neonbox
+tar xzf "$archive" --strip-components=1 -C neonbox
+cd neonbox
+. "$src/../compositor/apply-patches"
+obj=../neonbox-obj-$xwayland
+meson setup "$obj" -Dman-pages=disabled -Dtest=disabled -Dxwayland="$xwayland" --buildtype=release
+ninja -j4 -C "$obj"
+install -Dm755 "$obj/labwc" "${NEONBOX_BINARY:-$HOME/.local/bin/neonbox}"

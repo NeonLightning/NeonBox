@@ -1,0 +1,35 @@
+#!/bin/sh
+# Inspect only the executables and plugins in this NeonBox installation.
+set -eu
+cd "$(dirname "$0")/.."
+export LC_ALL=C
+command -v ldd >/dev/null || { echo "Install ldd to scan shared libraries."; exit 2; }
+status=0
+count=0
+for file in build/neonbox build/neonbox-qt build/neonbox-polkit build/neonbox-network \
+    build/neonbox-network-profile build/neonbox-audio build/neonbox-mixer lock/swaylock \
+    libexec/xdg-desktop-portal-wlr system-plugins/platformthemes/libneonbox.so \
+    plugins/platformthemes/libneonbox.so build/plugins/platformthemes/libneonbox.so \
+    bin/* lib/*.so* plugins/imageformats/*.so plugins/iconengines/*.so \
+    plugins/platforms/*.so plugins/wayland-*/*.so lib/pipewire-*/*.so lib/spa-*/*/*.so; do
+    if [ -L "$file" ];then
+        if [ ! -f "$file" ];then echo "Broken library or tool link: $file";status=1;fi
+        continue
+    fi
+    [ -f "$file" ] || continue
+    case "$file" in
+        bin/*) [ "$(head -c 4 "$file")" = "$(printf '\177ELF')" ] || continue ;;
+    esac
+    count=$((count+1))
+    failed=0
+    output=$(ldd "$file" 2>&1) || failed=1
+    case $output in *"not found"*|*"Error loading shared library"*|*"Error relocating"*) failed=1;; esac
+    if [ "$failed" = 1 ];then
+        echo "$file"
+        printf '%s\n' "$output" | grep -E 'not found|Error loading shared library' || printf '%s\n' "$output"
+        status=1
+    fi
+done
+[ -f build/neonbox-qt ] || { echo "Missing build/neonbox-qt"; exit 1; }
+if [ "$status" = 0 ];then echo "All dependencies resolved for $count installed components.";fi
+exit "$status"

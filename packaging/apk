@@ -1,0 +1,11 @@
+#!/bin/bash
+# Run inside an Alpine build environment with a configured abuild signing key.
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/local/neonbox"
+dir=$work/local/neonbox
+"$(dirname "$0")/stage" "$1" "$dir/root"
+cp "$(dirname "$0")/APKBUILD" "$dir/"
+(cd "$dir"; abuild -F -P "$work/packages" -d)
+cp "$work/packages/local/x86_64/"*.apk "$2/"

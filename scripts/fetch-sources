@@ -1,0 +1,25 @@
+#!/bin/bash
+# Cache checked upstream sources. A failed download never replaces a good archive.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cache=${NEONBOX_SOURCES:-"$PWD/build/sources"}
+mkdir -p "$cache"
+tmp=
+trap 'if [[ -n $tmp ]]; then rm -f -- "$tmp"; fi' EXIT
+while read -r digest path; do
+    if [[ -n ${1:-} && ${path##*/} != "$1"_* ]]; then continue; fi
+    dest="$cache/${path##*/}"
+    if [[ ! -f $dest ]]; then
+        if [[ ${NEONBOX_OFFLINE:-0} == 1 ]]; then
+            echo "Offline build needs $dest" >&2
+            exit 1
+        fi
+        tmp=$(mktemp "$cache/.download.XXXXXXXX")
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 15 \
+            "https://deb.debian.org/debian/pool/main/$path" -o "$tmp"
+        echo "$digest  $tmp" | sha256sum -c --status
+        mv -- "$tmp" "$dest"
+        tmp=
+    fi
+    echo "$digest  $dest" | sha256sum -c -
+done < scripts/sources.sha256

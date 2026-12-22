@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Exercise menu discovery without modifying the logged-in user's menu."""
+import json
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+binary = Path(__file__).resolve().parents[1] / "build/private/build/neonbox-qt"
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    user = root / "config/menus"
+    system = root / "etc/menus"
+    apps = root / "data/applications"
+    labels = root / "data/desktop-directories"
+    merges = user / "applications-merged"
+    for directory in (system, merges, apps, labels):
+        directory.mkdir(parents=True)
+    env = dict(os.environ, HOME=tmp, XDG_CONFIG_HOME=str(user.parent),
+               XDG_CONFIG_DIRS=str(system.parent), XDG_DATA_HOME=str(apps.parent),
+               XDG_DATA_DIRS=str(root / "empty"), XDG_MENU_PREFIX="demo-",
+               XDG_CURRENT_DESKTOP="NeonBox", LC_ALL="C.UTF-8")
+
+    def read(*args):
+        return json.loads(subprocess.check_output([binary, "dump-menu", *args], env=env, timeout=10))
+
+    def names(nodes):
+        return [n.get("name", "---") for n in nodes]
+
+    for name, category, extra in [
+        ("Alpha", "Utility", ""), ("Zulu", "Utility", ""), ("Beta", "Office", ""),
+        ("Gamma", "Utility", ""), ("Hidden", "Utility", "NoDisplay=true"),
+        ("Foreign", "Utility", "OnlyShowIn=Other;"), ("Delta", "Utility;Test", "")
+    ]:
+        (apps / (name + ".desktop")).write_text(
+            f"[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\nCategories={category};\n{extra}\n")
+    assert names(read()) == ["Office", "Utilities"]
+    (labels / "sample.directory").write_text("[Desktop Entry]\nType=Directory\nName=Z tools\n")
+    file = "demo-applications.menu"
+    (system / file).write_text("""<Menu><Name>Applications</Name>
+      <DefaultDirectoryDirs/><DefaultAppDirs/>
+      <Menu><Name>Other</Name><OnlyUnallocated/><Include><All/></Include></Menu>
+      <Menu><Name>Work</Name><Directory>sample.directory</Directory>
+        <Include><And><Category>Utility</Category><Not><Category>Test</Category></Not></And></Include>
+        <Exclude><Filename>Gamma.desktop</Filename></Exclude>
+        <Layout><Merge type="files"/><Separator/><Filename>Alpha.desktop</Filename></Layout>
+      </Menu>
+      <DefaultMergeDirs/>
+      <Menu><Name>Unused</Name><Deleted/><Include><All/></Include></Menu>
+    </Menu>""")
+    (merges / "folder.menu").write_text("""<Menu><Name>Applications</Name>
+      <MergeFile>folder.menu</MergeFile>
+      <Menu><Name>Old</Name><Include><Or><Category>Office</Category><Filename>Gamma.desktop</Filename></Or></Include></Menu>
+    </Menu>""")
+    (user / file).write_text("""<Menu><Name>Applications</Name>
+      <MergeFile type="parent"/>
+      <Move><Old>Old</Old><New>A folder/Subfolder</New></Move>
+      <Layout><Menuname>Work</Menuname><Merge type="menus"/><Menuname>Other</Menuname></Layout>
+    </Menu>""")
+    menu = read()
+    assert names(menu) == ["Z tools", "A folder", "Other"], menu
+    assert names(menu[0]["children"]) == ["Zulu", "---", "Alpha"], menu
+    assert names(menu[1]["children"]) == ["Subfolder"]
+    assert names(menu[1]["children"][0]["children"]) == ["Beta", "Gamma"]
+    assert names(menu[2]["children"]) == ["Delta"]
+    saved = root / "layout.json"
+    menu[0]["name"] = "My tools"
+    menu[0]["children"][0]["hidden"] = True
+    saved.write_text(json.dumps([menu[1], menu[0]]))
+    result = read(saved)
+    assert names(result) == ["A folder", "My tools", "New applications"], result
+    assert names(result[1]["children"]) == ["Alpha"]
+    assert names(result[2]["children"]) == ["Delta"]
+    (user / file).write_text("<Menu><Name>Root</Name><Include><All/></Include><Exclude><All/></Exclude></Menu>")
+    assert read() == []
+    (user / file).write_text("<Menu><Name>broken")
+    assert names(read()) == ["Office", "Utilities"]
+    extra = user / "Local apps"
+    extra.mkdir()
+    (extra / "Demo.desktop").write_text("[Desktop Entry]\nType=Application\nName=Local demo\nExec=/bin/true\n")
+    override = user / "explicit.menu"
+    override.write_text("""<Menu><Name>Root</Name><AppDir>Local apps</AppDir>
+       <Menu><Name>Tools</Name><Include><Filename>Demo.desktop</Filename></Include></Menu>
+       <Layout><Menuname inline="true" inline_alias="true">Tools</Menuname></Layout></Menu>""")
+    env["NEONBOX_MENU_FILE"] = str(override)
+    custom = read()
+    assert names(custom) == ["Tools"] and custom[0]["id"].endswith("Local%20apps/Demo.desktop"), custom
+    override.write_text("<Menu><Name>Root</Name><LegacyDir>Local apps</LegacyDir></Menu>")
+    assert names(read()) == ["Local demo"]
+    print("XDG merges, move, layout, visibility, custom hierarchy and fallback passed")

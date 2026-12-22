@@ -1,0 +1,58 @@
+#!/bin/bash
+# Minimal runtime checks for a relocated private tree on a clean Linux guest.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+build/private/native/check-libraries
+./tests/test-recovery
+./tests/test-menu
+cd build/private
+test -f .private
+for notice in GPL-3.0 GPL-2.0 README.md labwc/LICENSE wlroots/LICENSE adwaita-icon-theme.txt fonts-dejavu-core.txt xdg-activation-v1.xml;do
+    test -s "licenses/$notice" || { echo "Missing notice: $notice";exit 1; }
+done
+test -f 'styles/Signal Green/theme.cfg'
+echo 'Desktop, compositor and dependency notices passed'
+d=$(mktemp -d)
+cleanup(){
+    if [[ -n ${pid:-} ]];then kill -TERM -- "-$pid" 2>/dev/null || :;wait "$pid" || :;fi
+    for i in {1..50};do
+        if ! mountpoint -q "$d/doc";then rm -rf --one-file-system -- "$d" 2>/dev/null && return 0;fi
+        sleep .1
+    done
+    echo "Portal mount still in use at $d" >&2
+    return 1
+}
+trap cleanup EXIT
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export XDG_STATE_HOME="$d/My state" XDG_CACHE_HOME="$d/My cache"
+export HOME=$d XDG_CONFIG_HOME="$d/My configs" XDG_RUNTIME_DIR=$d XDG_DATA_HOME="$d/My data"
+unset WLR_RENDERER NEONBOX_RENDERER
+export NEONBOX_GRAPHICS=auto WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2
+echo '<fontconfig><cachedir prefix="xdg">fontconfig</cachedir></fontconfig>' > "$d/empty.conf"
+FONTCONFIG_FILE="$d/empty.conf" QT_QPA_PLATFORM=offscreen build/neonbox-qt check-resources
+echo "Fallback icons and fonts passed"
+export GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/no-system"
+mkdir -p "$XDG_CONFIG_HOME/neonbox"
+build/neonbox-qt diagnostics >"$d/paths"
+for dir in "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME";do
+    grep -Fq "$dir" "$d/paths"
+done
+setsid native/session >"$d/log" 2>&1 & pid=$!
+for i in {1..100};do
+    if [[ -s $XDG_CONFIG_HOME/neonbox/panel.pid ]];then break;fi
+    sleep .15
+done
+if [[ ! -s $XDG_CONFIG_HOME/neonbox/panel.pid ]];then tail -25 "$d/log";exit 1;fi
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland
+# Let the initial 450 ms hotplug debounce settle before changing the virtual layout.
+sleep 1
+build/neonbox-qt outputs --verify-headless
+build/neonbox-qt capture all "$d/both.png"
+test -s "$d/both.png"
+kill -0 "$(cat "$XDG_CONFIG_HOME/neonbox/panel.pid")"
+test -f "$XDG_CONFIG_HOME/neonbox/rc.xml"
+test ! -f "$d/.config/neonbox/rc.xml"
+panel=$(cat "$XDG_CONFIG_HOME/neonbox/panel.pid")
+grep -azEx 'NEONBOX_RENDERER=(pixman|gles2)' "/proc/$panel/environ" | tr '\0' '\n'
+echo "Custom XDG paths passed"
+echo "Relocated desktop, two virtual outputs and screenshot passed"

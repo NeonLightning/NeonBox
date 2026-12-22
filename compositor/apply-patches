@@ -1,0 +1,22 @@
+patch_dir=$(dirname "$src")/compositor
+patch -p1 < "$patch_dir/labwc.patch"
+patch -p1 < "$patch_dir/images.patch"
+patch -p1 < "$patch_dir/fonts.patch"
+patch -p1 < "$patch_dir/features.patch"
+patch -p1 < "$patch_dir/menus.patch"
+patch -p1 < "$patch_dir/syntax.patch"
+patch -p1 < "$patch_dir/borderless.patch"
+patch -p1 < "$patch_dir/decorations.patch"
+patch -p1 < "$patch_dir/handover.patch"
+patch -p1 < "$patch_dir/focus.patch"
+patch -p1 < "$patch_dir/grips.patch"
+sed -i "3i#include <fcntl.h>" src/server.c
+cp "$patch_dir/borderless.inc" src/
+cp "$patch_dir/plans.inc" src/input/
+cp "$patch_dir/pins.inc" src/menu/
+cp "$patch_dir/prompt.inc" "$patch_dir/neonbox.inc" "$patch_dir/features.inc" "$patch_dir/commands.inc" src/
+cp "$patch_dir/renderer.inc" src/
+test "$(grep -c 'wlr_renderer_autocreate(server->backend)' src/server.c)" = 2
+sed -i -e 's/wlr_renderer_autocreate(server->backend)/neonbox_renderer(server->backend)/g' \
+    -e '/^static void$/{N;s/^static void\nhandle_renderer_lost(/#include "renderer.inc"\n\nstatic void\nhandle_renderer_lost(/;P;D;}' src/server.c
+grep -q 'include "renderer.inc"' src/server.c

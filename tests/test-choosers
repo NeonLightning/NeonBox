@@ -1,0 +1,14 @@
+#!/bin/bash
+# Test-only keyboard input is confined to a new virtual display.
+set -eu
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+export HOME="$d" XDG_CONFIG_HOME="$d/.config" XDG_RUNTIME_DIR="$d" QT_QPA_PLATFORM=xcb
+unset WAYLAND_DISPLAY DISPLAY QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH
+xvfb-run -a dbus-run-session bash -se <<'TEST'
+build/private/build/neonbox-qt access-portal >"$HOME/log" 2>&1 & pid=$!
+trap 'kill "$pid" || :; tail -8 "$HOME/log"' EXIT
+gdbus wait --session --timeout 4 org.freedesktop.impl.portal.desktop.neonbox
+python3 tests/helpers/test-choosers.py
+TEST

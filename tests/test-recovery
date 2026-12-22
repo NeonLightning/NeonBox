@@ -1,0 +1,51 @@
+#!/bin/bash
+# Verify an isolated repair login starts without a session bus or valid user config.
+set -euo pipefail
+cd "$(dirname "$0")/../build/private"
+test -f .private
+d=$(mktemp -d)
+cleanup(){
+    if [[ -n ${pid:-} ]];then
+        kill -TERM -- "-$pid" 2>/dev/null || :
+        wait "$pid" || :
+    fi
+    for i in {1..50};do
+        if ! mountpoint -q "$d/doc";then
+            rm -rf --one-file-system -- "$d" 2>/dev/null && return 0
+        fi
+        sleep .1
+    done
+    echo "Portal mount still in use at $d" >&2
+    return 1
+}
+trap cleanup EXIT
+export XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache
+export HOME=$d XDG_CONFIG_HOME=$d/.config XDG_RUNTIME_DIR=$d XDG_DATA_HOME=$d/.local/share
+export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+mkdir -p "$d/.config/neonbox" "$d/.local/state/neonbox"
+echo '<broken' >"$d/.config/neonbox/rc.xml"
+echo '{"apps":["sentinel"]}' >"$d/.local/state/neonbox/recovery.json"
+touch "$d/.local/state/neonbox/login-active"
+setsid native/session --recovery >"$d/log" 2>&1 & pid=$!
+for i in {1..100};do
+    if [[ -S $d/wayland-0 ]] && pgrep -s "$pid" -af 'neonbox-qt control diagnostics' | grep -q 'neonbox-qt control';then break;fi
+    sleep .15
+done
+if [[ ! -S $d/wayland-0 ]] || ! pgrep -s "$pid" -af 'neonbox-qt control diagnostics' >/dev/null;then
+    tail -20 "$d/log"
+    exit 1
+fi
+sleep .5
+if command -v wlrctl >/dev/null;then
+    for i in {1..50};do
+        if WAYLAND_DISPLAY=wayland-0 wlrctl toplevel list | grep -q 'NeonBox Control Center';then break;fi
+        sleep .1
+    done
+    WAYLAND_DISPLAY=wayland-0 wlrctl toplevel list | grep 'NeonBox Control Center'
+fi
+test ! -f "$d/.config/neonbox/panel.pid"
+grep -qx '<broken' "$d/.config/neonbox/rc.xml"
+grep -q sentinel "$d/.local/state/neonbox/recovery.json"
+test -f "$d/.local/state/neonbox/login-active"
+echo 'Recovery login, bus bootstrap and configuration preservation passed'

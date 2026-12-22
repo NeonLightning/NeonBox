@@ -1,0 +1,44 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+export HOME="$d/home" XDG_CONFIG_HOME="$d/My config" XDG_DATA_HOME="$d/My data"
+tree="$d/NeonBox Test"
+cp -a build/private "$tree"
+mkdir -p "$d/path"
+for cmd in sudo doas;do
+    printf '#!/bin/sh\nexit 91\n' >"$d/path/$cmd"
+    chmod +x "$d/path/$cmd"
+done
+export PATH="$d/path:$PATH"
+cd "$tree"
+./install --user --bin-dir "$d/my tools" --session-dir "$d/login entries"
+test -x "$d/my tools/startneonbox"
+if [[ -d "$tree/gtk/Dark Girl GTK" ]];then
+    test -d "$HOME/.themes/Dark Girl GTK"
+else
+    test ! -e "$HOME/.themes/Dark Girl GTK"
+fi
+grep -Fx "Exec=\"$tree/native/session\" --recovery" "$d/login entries/neonbox-recovery.desktop"
+test -f "$XDG_DATA_HOME/applications/org.neonlightning.neonbox.settings.desktop"
+./install --user
+test -x "$HOME/.local/bin/startneonbox"
+test -f "$XDG_DATA_HOME/wayland-sessions/neonbox-qt.desktop"
+mkdir -p "$d/runtime"
+chmod 700 "$d/runtime"
+unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export XDG_RUNTIME_DIR="$d/runtime" XDG_CACHE_HOME="$d/cache" XDG_STATE_HOME="$d/state" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=1 WLR_RENDERER=pixman
+export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/no-system" GSETTINGS_BACKEND=memory
+setsid "$d/my tools/startneonbox" >"$d/log" 2>&1 & session=$!
+stop(){
+    kill -TERM -- "-$session" 2>/dev/null || :
+    wait "$session" || :
+    sleep .5
+    rm -rf -- "$d"
+}
+trap stop EXIT
+for i in {1..100};do test ! -s "$XDG_CONFIG_HOME/neonbox/panel.pid" || break;sleep .15;done
+if [[ ! -s $XDG_CONFIG_HOME/neonbox/panel.pid ]];then tail -15 "$d/log";exit 1;fi
+kill -0 "$(cat "$XDG_CONFIG_HOME/neonbox/panel.pid")"
+echo 'Unprivileged registration and launcher paths passed'

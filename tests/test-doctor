@@ -1,0 +1,28 @@
+#!/bin/bash
+# Simulate a broken installation without touching any real packages.
+set -eu
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+mkdir -p "$d"/{bin,build,native}
+cp native/{doctor,check-libraries,session,start-panel} "$d/native/"
+touch "$d/.private"
+for file in neonbox neonbox-qt;do cp /bin/true "$d/build/$file";done
+cat >"$d/bin/ldd" <<'SH'
+#!/bin/sh
+echo '    libExample.so.7 => not found'
+SH
+cat >"$d/bin/pacman" <<'SH'
+#!/bin/sh
+touch "$HOME/unexpected"
+SH
+chmod +x "$d"/bin/*
+export HOME="$d" PATH="$d/bin:$PATH"
+if sh "$d/native/doctor" >"$d/report";then exit 1;fi
+test ! -e "$d/unexpected"
+test "$(grep -c 'libExample.so.7' "$d/report")" = 3
+grep -q 'Locking unavailable' "$d/report" || command -v swaylock >/dev/null
+rm "$d/bin/ldd" "$d/build/neonbox"
+if sh "$d/native/doctor" >"$d/report";then exit 1;fi
+grep -q 'Restore build/neonbox or rebuild' "$d/report"
+echo 'Missing component, library provider guidance and read-only recovery checks passed'

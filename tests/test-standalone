@@ -1,0 +1,163 @@
+#!/bin/bash
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --test ]]; then exec dbus-run-session "$self" --test; fi
+source tests/helpers/source-env
+binary=$NEONBOX_BINARY
+temp=$(mktemp -d)
+cleanup() {
+    for id in ${ui:-} ${panel:-} ${pid:-}; do kill "$id" 2>/dev/null || :; done
+    wait || :
+    if [[ "${KEEP:-}" == 1 ]]; then echo "$temp"; else rm -rf "$temp"; fi
+}
+trap cleanup EXIT
+export HOME=$temp XDG_RUNTIME_DIR=$temp WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman GSETTINGS_BACKEND=memory
+unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME LABWC_PID
+mkdir -p "$HOME/.local/bin"
+mkdir -p "$HOME/.config/neonbox"
+cat >"$HOME/.config/neonbox/panels.json" <<'JSON'
+[
+  {"screen":0,"height":24,"width":80,"unit":"%","align":"center","edge":"bottom"},
+  {"screen":1,"height":24,"width":896,"unit":"px","align":"right","edge":"top"}
+]
+JSON
+touch "$HOME/.neonbox-test"
+ln -s "$binary" "$HOME/.local/bin/neonbox"
+export QT_QPA_PLATFORM=offscreen
+./build/neonbox-qt test
+native/session >"$temp/log" 2>&1 &
+pid=$!
+export QT_QPA_PLATFORM=wayland QT_PLUGIN_PATH="$PWD/build/plugins" QT_QPA_PLATFORMTHEME=neonbox WAYLAND_DISPLAY=wayland-0 LABWC_PID=$pid
+for i in {1..60}; do grep -q '2 backgrounds 2 toolbars' "$temp/log" && break; sleep .2; done
+cat "$temp/log" | tail -20
+grep -q '2 backgrounds 2 toolbars' "$temp/log"
+grep -q HEADLESS-1 "$temp/log"
+grep -q HEADLESS-2 "$temp/log"
+panel=$(cat "$temp/.config/neonbox/panel.pid")
+test -n "$panel"
+grep -q 'neonbox-qt.*launch' "$temp/.config/neonbox/menu.xml"
+grep -q 'label="Control Center"' "$temp/.config/neonbox/menu.xml"
+grep -q 'label="Menu Manager"' "$temp/.config/neonbox/menu.xml"
+for app in "menus" "control system" "control defaults" "control drives" "control files" "settings themes" "maker --fonts" "qt" "gtk"; do
+    ./build/neonbox-qt $app >"$temp/${app%% *}.log" 2>&1 &
+    ui=$!
+    sleep 1.6
+    kill -0 "$ui"
+    grim "$temp/${app%% *}.png"
+    kill "$ui"; wait "$ui" || :
+    ui=
+done
+./build/neonbox-qt check-editors >"$temp/check-editors.log" 2>&1 || { tail -20 "$temp/check-editors.log"; exit 1; }
+grep passed "$temp/check-editors.log"
+test "$(xdg-mime query default inode/directory)" = neonbox-fixture.desktop
+test "$(xdg-mime query default text/plain)" = neonbox-fixture.desktop
+echo 'Control Center and XDG file defaults passed'
+grep -q "Test tray icon resolved" "$temp/log"
+touch "$temp/.config/neonbox/installed"
+echo test >"$temp/.config/neonbox/refresh"
+sleep 1
+kill -0 "$pid" "$panel"
+grep -q '^color_scheme_path=' "$temp/.config/neonbox/qt.conf"
+test "$(grep -c '2 backgrounds 2 toolbars' "$temp/log")" -ge 2
+sed -i '0,/"height": *[0-9][0-9]*/s//"height":27/' "$temp/.config/neonbox/panels.json"
+echo partial > "$temp/.config/neonbox/refresh"
+sleep .6
+grep -q 'Retained toolbars 1' "$temp/log"
+echo "Selective toolbar reuse passed"
+echo "Two Wayland outputs, panel reload, menu, palette, settings and three editors passed"
+if command -v wlrctl >/dev/null && [[ "$XDG_RUNTIME_DIR" == "$temp" && -S "$temp/wayland-0" ]]; then
+    # Inject keyboard and pointer events only into the private headless compositor.
+    wlrctl keyboard type z
+    for attempt in {1..20}; do test -f "$temp/key-test" && break; sleep .1; done
+    test "$(cat "$temp/key-test")" = 'A&B'
+    echo "Live Wayland shortcut execution passed"
+    ./scripts/install-tools
+    export PATH="$HOME/.local/bin:$PATH"
+    neonbox-remote workspace 2
+    sleep .25
+    neonbox-remote list | grep -F 'Workspace * Workspace 2'
+    neonbox-remote workspace 1
+    neonbox-setroot '#102030' '#304050' horizontal
+    grep -q '"direction": "horizontal"' "$temp/.config/neonbox/settings.json"
+    neonbox-setbg "$temp/settings.png" fit
+    grep -q '"mode": "fit"' "$temp/.config/neonbox/settings.json"
+    neonbox-setroot '#101820'
+    neonbox-update-configs
+    test -f "$(find "$temp/.config/neonbox" -name 'settings.json.*.bak' -print -quit)"
+    for app in run pager clock autostart keys; do
+        if [[ "$app" == keys ]]; then command=(./build/neonbox-qt settings keys)
+        else command=("neonbox-$app"); fi
+        "${command[@]}" >"$temp/$app.log" 2>&1 &
+        ui=$!
+        sleep .8
+        kill -0 "$ui"
+        neonbox-remote list | grep -F 'NeonBox'
+        if [[ "$app" == pager ]]; then
+            neonbox-remote workspace 2
+            sleep .35
+            neonbox-remote list | grep -F 'NeonBox Pager'
+            neonbox-remote workspace 1
+            sleep .35
+        fi
+        grim "$temp/$app.png"
+        kill "$ui"; wait "$ui" || :
+        ui=
+    done
+    mkdir -p "$temp/.config/autostart"
+    printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/bin/touch %s/started\n' "$temp" > "$temp/.config/autostart/test.desktop"
+    neonbox-autostart --login
+    test ! -f "$temp/started"
+    printf '["%s/.config/autostart/test.desktop"]' "$temp" > "$temp/.config/neonbox/autostart.json"
+    neonbox-autostart --login
+    sleep .3
+    test -f "$temp/started"
+    mkdir -p "$temp/working dir"
+    cat >"$temp/.local/share/applications/autotest.desktop" <<'ENTRY'
+[Desktop Entry]
+Type=Application
+Name=Menu test
+Exec=/usr/bin/touch %F
+ENTRY
+    cat >"$temp/.config/neonbox/autostart.json" <<JSON
+[
+ {"command":"/usr/bin/touch","switches":"'command file'","folder":"$temp/working dir"},
+ {"id":"autotest.desktop","switches":"'menu file'","folder":"$temp/working dir"},
+ {"enabled":false,"command":"/usr/bin/touch","switches":"disabled","folder":"$temp/working dir"}
+]
+JSON
+    neonbox-autostart --login
+    sleep .4
+    test -f "$temp/working dir/command file"
+    test -f "$temp/working dir/menu file"
+    test ! -e "$temp/working dir/disabled"
+    echo "Companion utilities, legacy XDG, menu and command arguments, starting folder and disabled entries passed"
+    cat >"$temp/.config/neonbox/panels.json" <<'JSON'
+[
+  {"screen":0,"autoHide":true,"height":24,"width":80,"unit":"%","edge":"bottom","order":["menu","workspace"]},
+  {"screen":1,"autoHide":true,"height":24,"width":896,"unit":"px","edge":"top","align":"right","order":["menu","workspace"]}
+]
+JSON
+    echo auto-hide >"$temp/.config/neonbox/refresh"
+    sleep 1.4
+    # Compare the inside of each panel, excluding the two-pixel reveal strip.
+    check_edge() {
+        local region=$1 x=$2 y=$3
+        grim -t ppm -g "$region" "$temp/hidden.ppm"
+        wlrctl pointer move "$x" "$y"
+        sleep .15
+        grim -t ppm -g "$region" "$temp/shown.ppm"
+        if cmp -s "$temp/hidden.ppm" "$temp/shown.ppm"; then
+            echo "Toolbar failed to reveal at $region"; exit 1
+        fi
+        wlrctl pointer move 0 "$((-y))"
+        sleep .32
+        grim -t ppm -g "$region" "$temp/left.ppm"
+        cmp "$temp/hidden.ppm" "$temp/left.ppm"
+    }
+    wlrctl pointer move -3000 -3000
+    wlrctl pointer move 520 360
+    for attempt in 1 2 3; do check_edge "128,698 1024x18" 0 357; done
+    check_edge "1664,4 896x18" 1280 -357
+    echo "Top and bottom toolbar reveal and auto-hide passed"
+fi

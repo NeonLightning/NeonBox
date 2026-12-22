@@ -1,0 +1,41 @@
+#!/bin/bash
+# Use a throwaway profile and launcher. Never change login preferences.
+set -eu
+cd "$(dirname "$0")/.."
+qt=${1:-build/private/build/neonbox-qt}
+d=$(mktemp -d /tmp/neonbox-associations.XXXXXXXX)
+trap 'rm -rf "$d"' EXIT
+export HOME=$d XDG_DATA_HOME=$d/.local/share XDG_CONFIG_HOME=$d/.config XDG_RUNTIME_DIR=$d
+export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= DBUS_SESSION_BUS_ADDRESS=unix:path=$d/no-bus
+unset DISPLAY WAYLAND_DISPLAY QT_PLUGIN_PATH
+mkdir -p "$XDG_DATA_HOME/applications" "$XDG_CONFIG_HOME/neonbox"
+touch "$d/.neonbox-test"
+cat >"$d/record" <<'SCRIPT'
+#!/bin/sh
+printf '%s\n' "$@" >>"$HOME/log"
+SCRIPT
+chmod +x "$d/record"
+cat >"$XDG_DATA_HOME/applications/neonbox-extension-test.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Association test
+Exec=$d/record %f
+MimeType=inode/directory;application/x-neonbox-nb-test.123;
+EOF
+echo '[Default Applications]
+inode/directory=neonbox-extension-test.desktop;' >"$XDG_CONFIG_HOME/mimeapps.list"
+timeout 45 "$qt" check-extensions
+file="$d/Folder name.NB-test.123"
+echo 'data' >"$file"
+timeout 10 "$qt" open "$file"
+"$qt" launch @file-manager
+export TERMINAL="$d/record"
+"$qt" launch @terminal
+for i in {1..80};do
+    if [[ -s $d/log && $(wc -l <"$d/log") -ge 3 ]];then break;fi
+    sleep .1
+done
+grep -Fx "$file" "$d/log"
+grep -Fx "$d" "$d/log"
+grep -x '' "$d/log"
+echo 'Custom file launch, extension registration and removal, default folder and terminal passed'

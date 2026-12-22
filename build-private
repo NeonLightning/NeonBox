@@ -1,0 +1,168 @@
+#!/bin/bash
+# Private source build. Does not install anything into the OS or the user session.
+set -euo pipefail
+script=$(realpath "$0")
+cd "$(dirname "$script")"
+root=$PWD
+src=$root/scripts
+. "$src/build-options"
+. "$src/optional-build"
+jobs=${JOBS:-4}
+work=$root/build/private-work
+dest=$root/build/private
+export NEONBOX_SOURCES=${NEONBOX_SOURCES:-"$root/build/sources"}
+mkdir -p "$work"
+"$src/fetch-sources"
+# The prefix is exclusively for compiling. Copy only runtime files into the result.
+key=$xwayland-$(cat "$src"/{sources.sha256,portal-shm.patch} "$script" | sha256sum | cut -c1-16)
+if [[ -n ${NEONBOX_COMPAT_SDK:-} ]]; then key=compat-${NEONBOX_COMPAT_SDK##*/}-$key; fi
+extras=()
+if [[ ${NEONBOX_PRIVATE_LIBS:-0} == 1 ]] || ! pkg-config --exists 'libseat >= 0.2';then extras+=(seatd);fi
+if [[ ${NEONBOX_PRIVATE_LIBS:-0} == 1 ]] || ! pkg-config --exists libarchive;then extras+=(libarchive);fi
+for extra in "${extras[@]}";do key+="-$extra";done
+key+="-$locker-$sharing"
+prefix=$work/deps-$key
+export PKG_CONFIG_PATH="$prefix/lib/pkgconfig:$prefix/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export CFLAGS="${CFLAGS:-} -std=gnu11"
+unpack(){
+    local name=$1 digest path archive=
+    while read -r digest path; do
+        if [[ ${path##*/} == "$name"_* ]]; then archive=$NEONBOX_SOURCES/${path##*/};break;fi
+    done < "$src/sources.sha256"
+    [[ -n $archive ]] || { echo "No source for $name" >&2;exit 1; }
+    mkdir -p "$work/src"
+    rm -rf "$work/src/$name" "$work/obj/$name"
+    mkdir -p "$work/src/$name"
+    tar -xf "$archive" --strip-components=1 --no-same-owner -C "$work/src/$name"
+}
+meson_build(){
+    local name=$1
+    shift
+    meson setup "$work/obj/$name" "$work/src/$name" --prefix "$prefix" --libdir lib \
+        --wrap-mode=nodownload --buildtype release -Dwerror=false "$@"
+    ninja -j"$jobs" -C "$work/obj/$name"
+    # Keep even unexpected absolute install targets out of the host filesystem.
+    local stage
+    stage=$(mktemp -d "$work/install.XXXXXXXX")
+    DESTDIR="$stage" meson install --no-rebuild -C "$work/obj/$name"
+    cp -a "$stage$prefix/." "$prefix/"
+    rm -rf "$stage"
+}
+if [[ ! -e $prefix/.ready ]];then
+    mkdir -p "$prefix/bin"
+    for name in "${extras[@]}" wayland-protocols libdisplay-info libliftoff libsfdo wlroots swaylock libinih xdg-desktop-portal-wlr;do
+        if [[ $name == swaylock && $locker == OFF ]];then continue;fi
+        if [[ $sharing == OFF && ( $name == libinih || $name == xdg-desktop-portal-wlr ) ]];then continue;fi
+        if [[ -e "$prefix/.$name" ]];then continue;fi
+        unpack "$name"
+        case "$name" in
+            seatd) CFLAGS="$CFLAGS -Uunix" meson_build "$name" -Dserver=disabled -Dman-pages=disabled ;;
+            libarchive)
+                cmake -G Ninja -S "$work/src/$name" -B "$work/obj/$name" \
+                    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib \
+                    -DENABLE_TEST=OFF -DENABLE_TAR=OFF -DENABLE_CAT=OFF -DENABLE_CPIO=OFF -DENABLE_UNZIP=OFF \
+                    -DENABLE_OPENSSL=OFF -DENABLE_NETTLE=OFF -DENABLE_MBEDTLS=OFF -DENABLE_LIBXML2=OFF
+                cmake --build "$work/obj/$name" -j"$jobs"
+                cmake --install "$work/obj/$name"
+                ;;
+            wayland-protocols) meson_build "$name" -Dtests=false ;;
+            libsfdo)
+                sed -i '/lib = library(/,/^  )/s/^\( *\)install: true,/\1install_rpath: \x27$ORIGIN\x27,\n&/' "$work/src/$name/meson.build"
+                meson_build "$name" -Dtests=false -Dexamples=false ;;
+            wlroots)
+                sed -i '/lib_wlr = library(/,/^)/s/install: true,/install_rpath: \x27$ORIGIN\x27, install: true,/' "$work/src/$name/meson.build"
+                meson_build "$name" -Dexamples=false -Dxwayland="$xwayland" -Drenderers=gles2 \
+                    -Dbackends=drm,libinput -Dsession=enabled -Dlibliftoff=enabled -Dicon_directory=/usr/share/icons ;;
+            swaylock)
+                meson_build "$name" -Dpam=enabled -Dman-pages=disabled -Dbash-completions=false \
+                    -Dzsh-completions=false -Dfish-completions=false ;;
+            libinih) meson_build "$name" -Dwith_INIReader=false ;;
+            xdg-desktop-portal-wlr)
+                sed -i '/install_dir: get_option(.libexecdir.)/i\    install_rpath: \x27$ORIGIN/../lib\x27,' "$work/src/$name/meson.build"
+                patch -p1 -d "$work/src/$name" < "$src/portal-shm.patch"
+                meson_build "$name" --libexecdir libexec -Dman-pages=disabled -Dsystemd=disabled ;;
+            *) meson_build "$name" ;;
+        esac
+        touch "$prefix/.$name"
+    done
+    touch "$prefix/.ready"
+fi
+unpack labwc
+(cd "$work/src/labwc"
+ . "$root/compositor/apply-patches"
+ sed -i '/^executable(/,/^)/s/install: true,/install_rpath: \x27$ORIGIN\/..\/lib\x27, install: true,/' meson.build)
+meson_build labwc -Dman-pages=disabled -Dtest=disabled -Dxwayland="$xwayland"
+unset CFLAGS
+export CMAKE_PREFIX_PATH="$prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+cmake -S . -B "$work/qt-$key" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DNEONBOX_QT_PRIVATE="${NEONBOX_QT_PRIVATE:-ON}" -DNEONBOX_POLKIT="${NEONBOX_POLKIT:-ON}" \
+    -DNEONBOX_PULSE="${NEONBOX_PULSE:-ON}" -DNEONBOX_NETWORKMANAGER="${NEONBOX_NETWORKMANAGER:-ON}" \
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON '-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib'
+cmake --build "$work/qt-$key" -j"$jobs"
+out=$(mktemp -d "$work/result.XXXXXXXX")
+mkdir -p "$out"/{lib,build,bin,native,licenses}
+cp -a "$prefix"/lib/lib*.so* "$out/lib/"
+install -m755 "$prefix/bin/labwc" "$out/build/neonbox"
+install -m755 "$work/qt-$key"/neonbox-{qt,audio,mixer,network-profile} "$out/build/"
+if grep -q '^build neonbox-polkit:' "$work/qt-$key/build.ninja";then
+    install -m755 "$work/qt-$key/neonbox-polkit" "$out/build/"
+fi
+# A previous configuration may have left an obsolete executable behind.
+if grep -q '^build neonbox-network:' "$work/qt-$key/build.ninja";then
+    install -m755 "$work/qt-$key/neonbox-network" "$out/build/"
+fi
+mkdir -p "$out/plugins/platformthemes"
+if grep -q '^build neonbox-theme:' "$work/qt-$key/build.ninja";then
+    install -m755 "$work/qt-$key/plugins/platformthemes/libneonbox.so" "$out/plugins/platformthemes/"
+fi
+mkdir -p "$out/libexec"
+if [[ $sharing == ON ]];then
+    install -m755 "$prefix/libexec/xdg-desktop-portal-wlr" "$out/libexec/"
+    cp "$prefix/share/xdg-desktop-portal/portals/wlr.portal" "$out/native/"
+fi
+if [[ $locker == ON ]];then
+    mkdir -p "$out/lock"
+    install -m755 "$prefix/bin/swaylock" "$out/lock/"
+    cp "$work/src/swaylock/pam/swaylock" "$out/native/swaylock.pam"
+fi
+cp assets/panels.json "$out/"
+if [[ ${NEONBOX_LOCAL_THEMES:-1} == 0 ]];then
+    mkdir "$out/styles" "$out/gtk"
+    cp -a "assets/styles/Signal Green" "$out/styles/"
+else
+    cp -a assets/styles "$out/"
+    mkdir "$out/gtk"
+    if [[ -d assets/gtk ]];then cp -a assets/gtk/. "$out/gtk/";fi
+fi
+cp LICENSE "$out/licenses/GPL-3.0"
+cp compositor/LICENSE "$out/licenses/GPL-2.0"
+cp -a licenses/. "$out/licenses/"
+. "$src/stage-resources"
+cp native/session native/doctor native/check-libraries native/start-panel native/portal.conf "$out/native/"
+cp install scripts/install-tools "$out/"
+cp scripts/sources.sha256 "$out/"
+cp protocols/*.xml "$out/licenses/"
+for dir in "$work"/src/*;do
+    [[ ${dir##*/} == labwc || -e "$prefix/.${dir##*/}" ]] || continue
+    mkdir -p "$out/licenses/${dir##*/}"
+    for file in "$dir"/{COPYING*,LICENSE*};do
+        if [[ -f $file ]];then cp "$file" "$out/licenses/${dir##*/}/";fi
+    done
+done
+if [[ -n ${NEONBOX_COMPAT_SDK:-} ]];then
+    source "$src/stage-compat"
+    unset LD_LIBRARY_PATH
+fi
+for file in "$out"/build/neonbox* "$out"/{bin,libexec,lock}/* "$out"/plugins/*/*.so;do
+    [[ -f "$file" ]] || continue
+    ldd "$file" >"$work/links"
+    if grep -E 'not found' "$work/links" || grep -F "$work/deps-" "$work/links";then exit 1;fi
+done
+touch "$out/.private"
+if [[ -e "$dest" ]];then
+    [[ -f "$dest/.private" ]] || { echo "$dest already exists" >&2;exit 1; }
+    mv "$dest" "$out.old"
+fi
+mv "$out" "$dest"
+if [[ -d "$out.old" ]];then rm -rf "$out.old";fi
+echo "Private desktop ready in $dest"

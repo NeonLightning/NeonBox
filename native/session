@@ -1,0 +1,156 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+if [[ -z ${XKB_CONFIG_ROOT:-} && ! -r /usr/share/X11/xkb/rules/evdev ]];then
+    for dir in /usr/share/xkeyboard-config-2 /usr/local/share/X11/xkb;do
+        if [[ -r $dir/rules/evdev ]];then export XKB_CONFIG_ROOT=$dir;break;fi
+    done
+fi
+# A display manager normally supplies these. Console logins may supply neither.
+if [[ -z ${XDG_RUNTIME_DIR:-} ]]; then
+    if [[ -d /run/user/$UID && -O /run/user/$UID && $(stat -c %a "/run/user/$UID") == 700 ]];then
+        export XDG_RUNTIME_DIR="/run/user/$UID"
+    else
+        runtime=$(mktemp -d /tmp/neonbox-runtime.XXXXXXXX)
+        cleanup_runtime(){
+            for i in {1..50};do
+                if ! mountpoint -q "$runtime/doc";then
+                    rm -rf --one-file-system -- "$runtime" 2>/dev/null && return 0
+                fi
+                sleep .1
+            done
+        }
+        trap cleanup_runtime EXIT
+        XDG_RUNTIME_DIR="$runtime" "$PWD/native/session" "$@"
+        exit $?
+    fi
+fi
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} ]];then
+    if [[ -S $XDG_RUNTIME_DIR/bus && -O $XDG_RUNTIME_DIR/bus ]];then
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    elif command -v dbus-run-session >/dev/null;then
+        exec dbus-run-session -- "$PWD/native/session" "$@"
+    else
+        echo "NeonBox needs a session bus or dbus-run-session" >&2
+        exit 1
+    fi
+fi
+case ${NEONBOX_GRAPHICS:-auto} in
+    auto) ;;
+    software) export WLR_RENDERER=${WLR_RENDERER:-pixman} ;;
+    hardware) export WLR_RENDERER=${WLR_RENDERER:-gles2} ;;
+    *) echo "Use NEONBOX_GRAPHICS=auto, software or hardware" >&2; exit 2 ;;
+esac
+if [[ -z ${FONTCONFIG_FILE:-} && -f share/neonbox/fonts/fonts.conf ]] &&
+   { ! command -v fc-list >/dev/null || [[ -z $(fc-list -f '%{file}' | head -c1) ]]; };then
+    export FONTCONFIG_FILE="$PWD/share/neonbox/fonts/fonts.conf"
+fi
+# Leave libseat auto-discovery intact unless the user explicitly selects a backend.
+if [[ -n ${NEONBOX_SEAT_BACKEND:-} ]];then
+    export LIBSEAT_BACKEND="$NEONBOX_SEAT_BACKEND"
+fi
+[[ ${XDG_CONFIG_HOME:-} == /* ]] || export XDG_CONFIG_HOME="$HOME/.config"
+[[ ${XDG_DATA_HOME:-} == /* ]] || export XDG_DATA_HOME="$HOME/.local/share"
+[[ ${XDG_CACHE_HOME:-} == /* ]] || export XDG_CACHE_HOME="$HOME/.cache"
+[[ ${XDG_STATE_HOME:-} == /* ]] || export XDG_STATE_HOME="$HOME/.local/state"
+export XDG_CURRENT_DESKTOP=NeonBox:wlroots:X-NeonBox XDG_SESSION_DESKTOP=NeonBox XDG_SESSION_TYPE=wayland NEONBOX=1
+# Don't pass an old X server to applications in a fresh login session.
+if [[ -z ${WLR_BACKENDS:-} ]];then unset DISPLAY XAUTHORITY;fi
+unset NEONBOX_LISTENER NEONBOX_DISPLAY NEONBOX_REPLACED
+export QT_QPA_PLATFORM=wayland
+if [[ ${1:-} == --recovery ]];then
+    # Explicit fresh login only. Keep personal rc files, autostart and recovery data untouched.
+    export NEONBOX_RECOVERY=1 QT_STYLE_OVERRIDE=Fusion
+    unset QT_QPA_PLATFORMTHEME QT_PLUGIN_PATH
+    compositor="$HOME/.local/bin/neonbox"
+    if [[ -f .private ]];then compositor="$PWD/build/neonbox";fi
+    temp=$(mktemp -d "$XDG_RUNTIME_DIR/neonbox-recovery.XXXXXXXX")
+    trap 'rm -rf -- "$temp"' EXIT
+    export PATH="$PWD/build:$PATH"
+    cat > "$temp/rc.xml" <<'EOF'
+<labwc_config>
+  <keyboard><default/>
+    <keybind key="W-r"><action name="ShowMenu" menu="root-menu"/></keybind>
+    <keybind key="W-S-Escape"><action name="Exit"/></keybind>
+  </keyboard>
+  <mouse><default/><context name="Root"><mousebind button="Right" action="Press">
+    <action name="ShowMenu" menu="root-menu"/>
+  </mousebind></context></mouse>
+</labwc_config>
+EOF
+    cat > "$temp/menu.xml" <<'EOF'
+<openbox_menu><menu id="root-menu" label="NeonBox Recovery">
+  <item label="Diagnostics"><action name="Execute" command="neonbox-qt control diagnostics"/></item>
+  <item label="Settings"><action name="Execute" command="neonbox-qt settings"/></item>
+  <item label="Autostart"><action name="Execute" command="neonbox-qt autostart"/></item>
+  <item label="Terminal"><action name="Execute" command="neonbox-qt terminal"/></item>
+  <item label="Log out"><action name="Exit"/></item>
+</menu></openbox_menu>
+EOF
+    "$compositor" -C "$temp" -s "neonbox-qt control diagnostics"
+    exit $?
+fi
+theme_plugins="$PWD/build/plugins"
+if [[ -f .private ]];then
+    theme_plugins="$PWD/plugins"
+    if [[ -f build/qt.conf ]];then theme_plugins="$PWD/system-plugins";fi
+fi
+if [[ -f "$theme_plugins/platformthemes/libneonbox.so" ]];then
+    export QT_PLUGIN_PATH="$theme_plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" QT_QPA_PLATFORMTHEME=neonbox
+fi
+export PATH="$HOME/.local/bin:$PATH"
+compositor=$HOME/.local/bin/neonbox
+printf -v startup '%q supervise-panel' "$PWD/build/neonbox-qt"
+if [[ -f .private ]];then
+    compositor="$PWD/build/neonbox"
+    printf -v startup '%q' "$PWD/native/start-panel"
+    export PATH="$PATH:$PWD/bin"
+    # The shell resolves its private locker only after inspecting the PAM policy.
+fi
+unset KDE_FULL_SESSION KDE_SESSION_VERSION XDG_MENU_PREFIX QT_WAYLAND_SHELL_INTEGRATION
+if [[ -f "$XDG_CONFIG_HOME/neonbox/qemu-dual" && -z "${WLR_BACKENDS:-}" ]]; then
+    export WLR_RENDERER=${WLR_RENDERER:-pixman} WLR_DRM_DEVICES=/dev/dri/card0 NEONBOX_SECOND_DRM=/dev/dri/card1
+fi
+if [[ -z "${WLR_BACKENDS:-}" && ! -f .private && ${NEONBOX_PORTAL:-auto} != private ]]; then
+    config="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal"
+    if [[ -f /usr/share/xdg-desktop-portal/portals/wlr.portal && -f /usr/share/xdg-desktop-portal/portals/gtk.portal && ! -e "$config/neonbox-portals.conf" ]]; then
+        mkdir -p "$config"
+        cat >"$config/neonbox-portals.conf" <<'PORTALS'
+[preferred]
+default=gtk
+org.freedesktop.impl.portal.Screenshot=wlr
+org.freedesktop.impl.portal.ScreenCast=wlr
+PORTALS
+    fi
+fi
+state="$XDG_STATE_HOME/neonbox"
+mkdir -p "$state"
+record_failure() {
+    printf '%s %s (exit %s)\n' "$(date -Is)" "$1" "$2" > "$state/last-failure"
+}
+QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= ./build/neonbox-qt generate || {
+    rc=$?
+    record_failure "Configuration generation failed" "$rc"
+    sh native/doctor >&2 || :
+    exit "$rc"
+}
+launch=("$compositor")
+# Headless tools rely on a direct compositor PID unless explicitly opted in.
+if [[ ${1:-} == --replaceable || ( -z ${WLR_BACKENDS:-} && ${NEONBOX_HANDOVER:-1} == 1 ) ]];then
+    launch=("$PWD/build/neonbox-qt" supervise-compositor "$compositor")
+    export QT_WAYLAND_RECONNECT=1
+fi
+if [[ -n ${WLR_BACKENDS:-} ]];then
+    exec "${launch[@]}" -C "$XDG_CONFIG_HOME/neonbox" -s "$startup"
+fi
+# Preserve the previous exit status across a fresh authenticated login.
+# Never restart a compositor behind the locker or bypass the login manager.
+if [[ -e "$state/login-active" ]];then export NEONBOX_INTERRUPTED=1;else unset NEONBOX_INTERRUPTED;fi
+touch "$state/login-active"
+if "${launch[@]}" -C "$XDG_CONFIG_HOME/neonbox" -s "$startup";then
+    rm -f "$state/login-active" "$state/recovery.json"
+else
+    rc=$?
+    record_failure "Compositor stopped" "$rc"
+    exit "$rc"
+fi

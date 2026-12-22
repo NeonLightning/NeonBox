@@ -1,0 +1,33 @@
+#!/bin/bash
+# Validate the staged system installation without root or a running compositor.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+root=$tmp/root
+packaging/stage "${1:-build/private}" "$root"
+test -f "$root/opt/neonbox/.private"
+test -x "$root/opt/neonbox/build/neonbox"
+test ! -e "$root/opt/neonbox/install"
+test "$(ls -A "$root"|sort|xargs)" = 'opt usr'
+test "$(ls -A "$root/usr"|sort|xargs)" = 'bin share'
+test "$(ls -A "$root/usr/share"|sort|xargs)" = 'applications wayland-sessions'
+test -z "$(find "$root" -type f \( -perm /6022 -o ! -perm -004 \) -print -quit)"
+test -z "$(find "$root" -type d ! -perm -005 -print -quit)"
+test -z "$(find "$root" -xtype l -print -quit)"
+for file in "$root"/usr/bin/*;do
+    bash -n "$file"
+    test -x "$file"
+    test -x "$root$(awk '/^exec /{print $2}' "$file")"
+done
+sessions=$root/usr/share/wayland-sessions
+test "$(ls -A "$sessions"|wc -l)" = 2
+for file in "$sessions"/*.desktop;do
+    grep -Fxq 'TryExec=/usr/bin/startneonbox' "$file"
+    case $file in
+        *.Recovery.desktop) grep -Fxq 'Exec=/usr/bin/startneonbox --recovery' "$file";;
+        *) grep -Fxq 'Exec=/usr/bin/startneonbox' "$file";;
+    esac
+done
+"$root/opt/neonbox/native/check-libraries"
+echo 'Package layout, session entries and runtime checks passed'

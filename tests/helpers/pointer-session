@@ -1,0 +1,27 @@
+# Shared by the Fluxbox and command syntax suites after D-Bus isolation.
+source tests/helpers/source-env
+bin=$NEONBOX_BINARY
+test -f "$xml" || { echo 'Set POINTER_XML to the virtual pointer protocol XML.';exit 77; }
+tmp=$(mktemp -d)
+export HOME="$tmp" XDG_RUNTIME_DIR="$tmp" WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman GSETTINGS_BACKEND=memory QT_QPA_PLATFORM=wayland
+unset DISPLAY WAYLAND_DISPLAY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
+mkdir -p "$tmp/.local/bin" "$tmp/.config/neonbox"
+ln -s "$bin" "$tmp/.local/bin/neonbox"
+cfg=$tmp/.config/neonbox
+native/session >"$tmp/log" 2>&1 &
+server=$!
+cleanup(){
+    kill "$server" 2>/dev/null || :
+    wait || :
+    if [[ ${KEEP:-} == 1 ]];then echo "$tmp";else rm -rf "$tmp";fi
+}
+trap cleanup EXIT
+export WAYLAND_DISPLAY=wayland-0 LABWC_PID=$server
+qt=./build/neonbox-qt
+for i in {1..80};do grep -q '2 backgrounds' "$tmp/log" && break; sleep .15; done
+grep -q '2 backgrounds' "$tmp/log"
+test -S "$tmp/wayland-0"
+d=$tmp
+wayland-scanner client-header "$xml" "$d/pointer.h"
+wayland-scanner private-code "$xml" "$d/pointer.c"
+cc -I"$d" tests/helpers/test-drag.c "$d/pointer.c" -lwayland-client -o "$d/drag"

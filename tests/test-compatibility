@@ -1,0 +1,152 @@
+#!/bin/bash
+# Exercise compatibility commands against live clients on two private outputs.
+set -eu
+self=$(realpath "$0")
+cd "$(dirname "$self")/.."
+if [[ ${1:-} != --isolated ]];then exec dbus-run-session "$self" --isolated;fi
+source tests/helpers/pointer-session
+cat >"$cfg/keys" <<'KEYS'
+None h :SetDecor 2
+None n :SetDecor None
+None t :SetDecor Tiny
+None o :SetDecor Normal
+None f :If {Matches (class) (layer != 6) (layer = 8) (appid=.*run) (visible=yes) (floating=yes) (tiled=no) (decorated=yes)} {Exec touch "$HOME/filtered"}
+None a :SetTitle Mixed & Literal
+None b :SetTitle
+None s :SaveRc
+None r :Restart
+None l :Lower
+KEYS
+cat >"$cfg/apps" <<'APPS'
+[app] (class=.*run)
+[Output] {HEADLESS-1}
+[Position] (UPPERLEFT) {100 150}
+[Dimensions] {500 300}
+[end]
+APPS
+key(){ wlrctl keyboard type "$1"; sleep .45; }
+remote(){ "$qt" remote "$@"; }
+resource(){ "$qt" flux SetResourceValue "session.screen0.$1" "$2"; }
+"$qt" generate
+# A style may intentionally match the wallpaper. Use distinct test colors.
+style=$(find "$tmp" -name themerc -print -quit)
+sed -i -e "s/^neonbox.handle.height:.*/neonbox.handle.height: 6/" -e "s/^neonbox.active.handle:.*/neonbox.active.handle: #23bb49/" -e "s/^neonbox.active.grip:.*/neonbox.active.grip: #c3542a/" "$style"
+"$qt" refresh
+sleep 1
+"$qt" run >"$tmp/app" 2>&1 &
+first=$!
+sleep 1
+remote list
+for k in n h t o;do
+    key "$k"
+    remote inspect | awk '/^G /{print $5,$6,$7,$8}' >"$tmp/$k.geo"
+    grim "$tmp/$k.png"
+done
+python3 - "$tmp" <<'PY'
+from PyQt6.QtGui import QImage
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+def edges(k):
+    x,y,w,h = map(int,(root/(k+'.geo')).read_text().split())
+    image = QImage(str(root/(k+'.png')))
+    assert image.valid(x,y-10) and image.valid(x,y+h+1)
+    if k=="h":
+        assert image.pixelColor(x+w-15,y+h+4).name()=="#c3542a"
+        assert image.pixelColor(x+w//2,y+h+4).name()=="#23bb49"
+    return image.copy(x,y-18,w,16),image.pixel(x+w//2,y+h+1)
+none,handle,tiny,normal = map(edges,'nhto')
+assert handle[1]!=none[1] and handle[0]==none[0], (none,handle)
+assert tiny[0]!=none[0] and normal[0]!=none[0], (none,tiny,normal)
+PY
+echo 'Title and independent bottom handle rendered'
+key h
+read -r gx gy gw gh <"$tmp/h.geo"
+right=$((gx+gw-15))
+bottom=$((gy+gh+2))
+"$tmp/drag" 1 "$right" "$bottom" "$((right+66))" "$((bottom+33))"
+sleep .3
+remote inspect | awk -v w="$gw" -v h="$gh" '/^G / && $7>w && $8>h {ok=1} END{exit !ok}'
+echo 'Right grip changed both width and height'
+key o
+key f
+test -f "$tmp/filtered"
+key a
+remote list | grep -F 'Mixed & Literal'
+key b
+remote list | grep Run
+mv "$cfg/rc.xml" "$tmp/before"
+key s
+test -s "$cfg/rc.xml"
+echo 'Window predicates, literal title, title reset and SaveRc passed'
+resource toolbar2.visible false
+resource toolbar.widthPercent 73
+resource toolbar.placement LeftBottom
+resource toolbar.autoHide true
+cp "$cfg/panels.json" "$tmp/bars"
+if resource toolbar.widthPercent 101;then exit 1;fi
+cmp "$tmp/bars" "$cfg/panels.json"
+python3 - "$tmp/bars" <<'PY'
+import sys,json
+bars=json.load(open(sys.argv[1]))
+assert bars[1]['enabled'] is False
+bar=bars[0]
+assert (bar['edge'],bar['align'],bar['width'],bar['unit'],bar['autoHide'])==('left','right',73,'%',True)
+PY
+resource toolbar2.visible true
+echo 'Toolbar settings and invalid resource rejection passed'
+old=$(cat "$cfg/panel.pid")
+before=$(remote list)
+key r
+for i in {1..60};do
+    new=$(cat "$cfg/panel.pid" 2>/dev/null || :)
+    if [[ -n $new && $old != "$new" ]];then break;fi
+    sleep .1
+done
+test "$old" != "$new"
+kill -0 "$new" "$server" "$first"
+test "$before" = "$(remote list)"
+echo 'Restart replaced the shell and preserved the compositor and client'
+resource focusModel MouseFocus
+grep -q '<followMouseRequiresMovement>yes<' "$cfg/rc.xml"
+resource focusModel StrictMouseFocus
+grep -q '<followMouseRequiresMovement>no<' "$cfg/rc.xml"
+sleep .7
+"$qt" run >>"$tmp/app" 2>&1 &
+sleep .9
+remote inspect
+read -r x y w h <"$tmp/o.geo"
+"$d/drag" 0 "$((x+100))" "$((y+50))" "$((x+100))" "$((y+50))"
+active(){ remote list | awk '/^[0-9]/ && $2=="*"{print $1}'; }
+top=$(active)
+test -n "$top"
+key l
+other=$(active)
+test -n "$other" && test "$other" != "$top" || exit 21
+echo 'Strict focus followed the exposed window without pointer motion'
+
+# Keep explicit activation available even when a window rejects pointer focus.
+cat >"$cfg/apps" <<'APPS'
+[app] (class=.*run)
+[MouseFocus] {no}
+[ClickFocus] {no}
+[Output] {HEADLESS-1}
+[Position] (UPPERLEFT) {750 120}
+[Dimensions] {410 250}
+[end]
+APPS
+"$qt" run >>"$tmp/app" 2>&1 &
+sleep .9
+protected=$(active)
+test -n "$protected"
+remote activate "$other"
+sleep .3
+read -r px py < <(remote inspect | awk -v id="$protected" '$2==id {print $5+60,$6+50}')
+"$d/drag" 0 "$px" "$py" "$px" "$py"
+test "$(active)" = "$other"
+"$d/drag" 1 "$px" "$py" "$px" "$py"
+test "$(active)" = "$other"
+remote activate "$protected"
+sleep .3
+test "$(active)" = "$protected"
+echo 'Pointer and click focus exclusions preserved explicit activation'

@@ -1,0 +1,219 @@
+--- a/include/theme.h
++++ b/include/theme.h
+@@ -38,7 +38,15 @@
+ 	LAB_BS_ALL = LAB_BS_HOVERD | LAB_BS_TOGGLED | LAB_BS_ROUNDED,
+ };
+ 
++struct wlr_scene_buffer;
++struct wlr_scene_tree;
++struct lab_data_buffer;
++
++void neon_frame(struct wlr_scene_tree *parent, struct wlr_scene_buffer **cells,
++    struct lab_data_buffer *image, int y, int width, int height, int border);
++
+ struct theme {
++    struct lab_data_buffer *menu_title_image, *menu_frame_image, *window_frame_image;
+ 	int border_width;
+ 
+ 	/*
+--- a/include/ssd-internal.h
++++ b/include/ssd-internal.h
+@@ -39,6 +39,7 @@
+ };
+ 
+ struct ssd_sub_tree {
++    struct wlr_scene_buffer *frame[9];
+ 	struct wlr_scene_tree *tree;
+ 	struct wl_list parts; /* ssd_part.link */
+ };
+--- a/src/theme.c
++++ b/src/theme.c
+@@ -161,6 +161,68 @@
+ 		}
+ 	}
+ 	paths_destroy(&paths);
++}
++
++/* Cache the compiled theme surfaces once per theme, shared by all outputs. */
++static struct lab_data_buffer *
++neon_image(const char *name)
++{
++    char filename[4096];
++    get_button_filename(filename, sizeof(filename), name, ".png");
++    if (!filename[0]) {
++        return NULL;
++    }
++    cairo_surface_t *source = cairo_image_surface_create_from_png(filename);
++    int w = cairo_image_surface_get_width(source);
++    int h = cairo_image_surface_get_height(source);
++    struct lab_data_buffer *image = NULL;
++    if (cairo_surface_status(source) == CAIRO_STATUS_SUCCESS && w && h) {
++        image = buffer_create_cairo(w, h, 1);
++        cairo_t *cr = cairo_create(image->surface);
++        cairo_set_source_surface(cr, source, 0, 0);
++        cairo_paint(cr);
++        cairo_destroy(cr);
++        cairo_surface_flush(image->surface);
++    }
++    cairo_surface_destroy(source);
++    return image;
++}
++
++static bool
++neon_passthrough(struct wlr_scene_buffer *buffer, double *x, double *y)
++{
++    return false;
++}
++
++/* Keep the existing resize hitboxes. Draw only the outer eight image cells. */
++void
++neon_frame(struct wlr_scene_tree *parent, struct wlr_scene_buffer **cells,
++    struct lab_data_buffer *image, int y, int width, int height, int border)
++{
++    if (!image || border <= 0) {
++        return;
++    }
++    double sw = image->base.width / 3.0, sh = image->base.height / 3.0;
++    int xs[] = {0, border, width-border, width};
++    int ys[] = {y, y+border, y+height-border, y+height};
++    for (int i = 0; i < 9; ++i) {
++        if (i == 4) {
++            continue;
++        }
++        int col = i % 3, row = i / 3;
++        if (!cells[i]) {
++            cells[i] = wlr_scene_buffer_create(parent, &image->base);
++            cells[i]->point_accepts_input = neon_passthrough;
++            struct wlr_fbox part = {col * sw, row * sh, sw, sh};
++            wlr_scene_buffer_set_source_box(cells[i], &part);
++        }
++        int w = xs[col+1] - xs[col], h = ys[row+1] - ys[row];
++        wlr_scene_node_set_enabled(&cells[i]->node, w > 0 && h > 0);
++        if (w > 0 && h > 0) {
++            wlr_scene_buffer_set_dest_size(cells[i], w, h);
++            wlr_scene_node_set_position(&cells[i]->node, xs[col], ys[row]);
++        }
++    }
+ }
+ 
+ static void
+@@ -1522,7 +1584,10 @@
+ 
+ 	post_processing(theme);
+ 	create_corners(theme);
+-	load_buttons(theme);
++    theme->menu_title_image = neon_image("nb-menu-title");
++    theme->menu_frame_image = neon_image("nb-menu-border");
++    theme->window_frame_image = neon_image("nb-window-border");
++    load_buttons(theme);
+ 	create_shadows(theme);
+ }
+ 
+@@ -1535,6 +1600,9 @@
+ void
+ theme_finish(struct theme *theme)
+ {
++    zdrop(&theme->menu_title_image);
++    zdrop(&theme->menu_frame_image);
++    zdrop(&theme->window_frame_image);
+ 	for (enum ssd_part_type type = LAB_SSD_BUTTON_FIRST;
+ 			type <= LAB_SSD_BUTTON_LAST; type++) {
+ 		for (uint8_t state_set = LAB_BS_DEFAULT;
+--- a/src/menu/menu.c
++++ b/src/menu/menu.c
+@@ -31,6 +31,7 @@
+ #include "view.h"
+ #include "node.h"
+ #include "theme.h"
++#include "buffer.h"
+ 
+ #define PIPEMENU_MAX_BUF_SIZE 1048576  /* 1 MiB */
+ #define PIPEMENU_TIMEOUT_IN_MS 4000    /* 4 seconds */
+@@ -328,8 +329,14 @@
+ 	menuitem->normal_tree = wlr_scene_tree_create(menuitem->tree);
+ 
+ 	/* Background */
+-	wlr_scene_rect_create(menuitem->normal_tree,
+-		bg_width, theme->menu_header_height, bg_color);
++    if (theme->menu_title_image) {
++        struct wlr_scene_buffer *title = wlr_scene_buffer_create(
++            menuitem->normal_tree, &theme->menu_title_image->base);
++        wlr_scene_buffer_set_dest_size(title, bg_width, theme->menu_header_height);
++    } else {
++        wlr_scene_rect_create(menuitem->normal_tree,
++            bg_width, theme->menu_header_height, bg_color);
++    }
+ 
+ 	/* Draw separator title */
+ 	struct scaled_font_buffer *title_font_buffer =
+@@ -411,8 +418,14 @@
+ 	}
+ 	menu->size.height = item_y + theme->menu_border_width;
+ 
+-	float transparent[4] = {0};
+-	struct scaled_rect_buffer *bg_buffer = scaled_rect_buffer_create(
++    if (theme->menu_frame_image) {
++        struct wlr_scene_buffer *cells[9] = {0};
++        neon_frame(menu->scene_tree, cells, theme->menu_frame_image, 0,
++            menu->size.width, menu->size.height, theme->menu_border_width);
++        return;
++    }
++    float transparent[4] = {0};
++    struct scaled_rect_buffer *bg_buffer = scaled_rect_buffer_create(
+ 		menu->scene_tree, menu->size.width, menu->size.height,
+ 		theme->menu_border_width, transparent,
+ 		theme->menu_border_color);
+--- a/src/ssd/ssd-border.c
++++ b/src/ssd/ssd-border.c
+@@ -132,7 +132,10 @@
+ 	struct wlr_scene_rect *rect;
+ 	struct ssd_sub_tree *subtree;
+ 	FOR_EACH_STATE(ssd, subtree) {
+-		wl_list_for_each(part, &subtree->parts, link) {
++        int top = ssd->titlebar.height + theme->border_width;
++        neon_frame(subtree->tree, subtree->frame, theme->window_frame_image, -top,
++            full_width, height + top + theme->border_width, theme->border_width);
++        wl_list_for_each(part, &subtree->parts, link) {
+ 			rect = wlr_scene_rect_from_node(part->node);
+ 			switch (part->type) {
+ 			case LAB_SSD_PART_LEFT:
+@@ -182,7 +185,10 @@
+ 
+ 	struct ssd_sub_tree *subtree;
+ 	FOR_EACH_STATE(ssd, subtree) {
+-		ssd_destroy_parts(&subtree->parts);
++        for (int i = 0; i < 9; ++i) {
++            subtree->frame[i] = NULL;
++        }
++        ssd_destroy_parts(&subtree->parts);
+ 		wlr_scene_node_destroy(&subtree->tree->node);
+ 		subtree->tree = NULL;
+ 	} FOR_EACH_END
+--- a/src/ssd/ssd-titlebar.c
++++ b/src/ssd/ssd-titlebar.c
+@@ -562,7 +562,7 @@
+ 	struct view *view = ssd->view;
+ 	int corner_width = ssd_get_corner_width();
+ 
+-	return (view_is_tiled_and_notify_tiled(view)
++	return (rc.theme->window_frame_image || view_is_tiled_and_notify_tiled(view)
+ 			|| view->current.width < corner_width * 2)
+ 		&& view->maximized != VIEW_AXIS_BOTH;
+ }
+--- a/src/ssd/ssd.c
++++ b/src/ssd/ssd.c
+@@ -469,7 +469,13 @@
+ 
+ 	struct ssd_part *part = ssd_get_part(&ssd->border.active.parts, LAB_SSD_PART_TOP);
+ 	struct wlr_scene_rect *rect = wlr_scene_rect_from_node(part->node);
+-	wlr_scene_rect_set_color(rect, color);
++    wlr_scene_rect_set_color(rect, color);
++    for (int i = 0; i < 3; ++i) {
++        struct wlr_scene_buffer *cell = ssd->border.active.frame[i];
++        if (cell) {
++            wlr_scene_node_set_enabled(&cell->node, !enable);
++        }
++    }
+ }
+ 
+ struct ssd_hover_state *

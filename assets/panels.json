@@ -1,0 +1,54 @@
+[
+  {
+    "screen": 0,
+    "width": 100,
+    "unit": "%",
+    "edge": "bottom",
+    "align": "center",
+    "tasks": "screen",
+    "order": [
+      "menu",
+      "quick",
+      "tasks",
+      "workspace",
+      "tray",
+      "clock"
+    ],
+    "launch": [
+      "@file-manager",
+      "@terminal"
+    ],
+    "taskMenu": [
+      "pin",
+      "min",
+      "max",
+      "move",
+      "resize",
+      "left",
+      "right",
+      "full",
+      "rule",
+      "controls",
+      "close"
+    ],
+    "taskArrows": false
+  },
+  {
+    "screen": 1,
+    "width": 896,
+    "unit": "px",
+    "edge": "top",
+    "align": "right",
+    "tasks": "all",
+    "order": [
+      "menu",
+      "quick",
+      "tasks",
+      "workspace",
+      "clock"
+    ],
+    "launch": [
+      "@terminal"
+    ]
+  }
+]

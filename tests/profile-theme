@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Measure menu and decoration generation in an isolated profile.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+test -x build/private/build/neonbox-qt
+d=$(mktemp -d)
+trap 'rm -rf -- "$d"' EXIT
+unset DISPLAY WAYLAND_DISPLAY LABWC_PID DBUS_SESSION_BUS_ADDRESS
+export HOME=$d XDG_CONFIG_HOME=$d/.config XDG_RUNTIME_DIR=$d XDG_DATA_HOME=$d/.local/share
+export XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache QT_QPA_PLATFORM=offscreen
+mkdir -p "$d/.config/neonbox"
+printf '{"style":"%s/style"}\n' "$d" > "$d/.config/neonbox/settings.json"
+for pair in menu.title:elliptic menu.frame:rectangle menu.hilite:pipecross window.label.focus:pyramid window.label.unfocus:elliptic;do
+    key=${pair%:*}
+    printf '%s: gradient %s\n%s.color: #16cc95\n%s.colorTo: #381422\n' "$key" "${pair#*:}" "$key" "$key" >>"$d/style"
+done
+python3 - <<'PY'
+import hashlib
+from pathlib import Path
+import statistics
+import subprocess
+import time
+
+root = Path.home() / ".local/share/themes/NeonBox/labwc"
+times = []
+images = {}
+for _ in range(8):
+    start = time.monotonic()
+    subprocess.run(["build/private/build/neonbox-qt", "generate"], check=True)
+    times.append((time.monotonic() - start) * 1000)
+    current = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in root.glob("*.png")}
+    if images and images != current:
+        raise RuntimeError("Theme changed between runs")
+    images = current
+for key in ["menu-title", "menu-frame", "menu-hilite", "window-title-focus", "window-title-unfocus"]:
+    if "nb-" + key + ".png" not in images:
+        raise RuntimeError("Missing " + key)
+print(f"Median generation {statistics.median(times):.2f} ms, {len(images)} stable PNG files")
+PY
+cd "$d/.local/share/themes/NeonBox/labwc"
+export LC_ALL=C
+sha256sum *.png | sha256sum

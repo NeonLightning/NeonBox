@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/SOURCES"
+cp "$1" "$work/SOURCES/neonbox.tar.gz"
+mkdir "$work/tree"
+tar xzf "$1" -C "$work/tree"
+# Private shared objects must neither require nor provide system packages.
+needed=$(find "$work/tree" -type f -exec readelf -d {} \; 2>/dev/null |
+    awk -F'[][]' '/NEEDED/{n[$2]=1}/SONAME/{s[$2]=1}END{for(i in n)if(!s[i])print i"()(64bit)"}' | sort | xargs)
+[[ $needed == *libc.so.6* ]]
+rpmbuild --define "_topdir $work" --define "needed $needed" -bb "$(dirname "$0")/neonbox.spec"
+cp "$work"/RPMS/x86_64/*.rpm "$2/"

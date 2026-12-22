@@ -1,0 +1,15 @@
+pkgname=neonbox
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="NeonBox Wayland desktop with an independent recovery session"
+arch=(x86_64)
+license=(GPL-3.0-or-later GPL-2.0-only)
+depends=(bash coreutils util-linux dbus xkeyboard-config qt6-base qt6-svg layer-shell-qt
+         seatd libinput libdrm mesa libglvnd libxkbcommon wayland libarchive
+         libpng libxml2 cairo pango librsvg pixman glib2 lcms2 gdk-pixbuf2
+         libnm libpulse libpipewire systemd-libs polkit pam)
+optdepends=('swaylock: system lock policy' 'xdg-desktop-portal: desktop portals')
+options=(!strip !debug !lto)
+package() {
+    cp -a "$startdir/root/." "$pkgdir/"
+}

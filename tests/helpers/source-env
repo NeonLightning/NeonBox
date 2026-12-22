@@ -1,0 +1,11 @@
+# Source-tree integration tests must use the matching compositor and temporary XDG paths.
+unset XDG_STATE_HOME XDG_CACHE_HOME NEONBOX_BIN_DIR
+if [[ -z ${NEONBOX_BINARY:-} ]];then
+    NEONBOX_BINARY="$PWD/build/private/build/neonbox"
+    if [[ ! -x $NEONBOX_BINARY ]];then NEONBOX_BINARY="$HOME/.local/bin/neonbox";fi
+fi
+[[ -x $NEONBOX_BINARY && -x build/neonbox-qt ]] || {
+    echo "Build the Qt shell in build/ and provide a compositor with ./build-auto or NEONBOX_BINARY." >&2
+    exit 77
+}
+xml=${POINTER_XML:-"$PWD/build/private-work/src/wlroots/protocol/wlr-virtual-pointer-unstable-v1.xml"}
