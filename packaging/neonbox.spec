@@ -1,8 +1,8 @@
 %global __os_install_post %{nil}
 %global _build_id_links none
 Name: neonbox
-Version: 0.1.3
-Release: 4
+Version: 0.1.4
+Release: 1
 Summary: NeonBox Wayland desktop and recovery session
 License: GPL-3.0-or-later AND GPL-2.0-only
 ExclusiveArch: x86_64
@@ -23,3 +23,4 @@ tar xzf %{SOURCE0} -C %{buildroot}
 /usr/share/wayland-sessions/org.neonlightning.NeonBox*.desktop
 /usr/share/themes/NeonBox*-dark
 /usr/share/color-schemes/NeonBox*.colors
+/usr/share/icons/GothicNoir

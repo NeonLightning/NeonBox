@@ -9,7 +9,7 @@ test -f "$root/opt/neonbox/build/qt.conf"
 mkdir "$root/DEBIAN"
 cat > "$root/DEBIAN/control" <<END
 Package: neonbox
-Version: 0.1.3-4
+Version: 0.1.4-1
 Architecture: amd64
 Maintainer: NeonBox local build <neonbox@localhost.invalid>
 Section: x11

@@ -1,6 +1,6 @@
 # NeonBox
 
-## [59 screenshots](docs/screenshots/README.md) · [Download themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-All-v1.zip) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) · [Install](packaging/README.md)
+## [59 screenshots](docs/screenshots/README.md) · [Download themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-All-v2.zip) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.4) · [Install](packaging/README.md)
 
 NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor.
 
@@ -26,14 +26,14 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 
 ## Get started
 
-[Download NeonBox 0.1.3 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+[Download NeonBox 0.1.4 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.4) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
 
-**Steam and X11 apps** need a NeonBox build with XWayland support. The original v0.1.3 downloads are Wayland-only. [Current package recipes](packaging/BUILD.md) enable XWayland for Steam and other X clients. Sign out and back in after upgrading so the compositor can provide `DISPLAY`. See [XWayland troubleshooting](packaging/README.md#steam-and-xwayland).
+**Steam and X11 apps** use XWayland in all 0.1.4 packages. [Upgrade instructions](packaging/README.md#steam-and-xwayland) explain how to start a fresh session. All packages include the five console themes and GothicNoir cursors.
 
-On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/neonbox-0.1.3-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/SHA256SUMS) to an empty directory. From that directory run
+On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.4/neonbox-0.1.4-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.4/SHA256SUMS) to an empty directory. From that directory run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.3-1-x86_64.pkg.tar.zst
+sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.4-1-x86_64.pkg.tar.zst
 ```
 
 Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.

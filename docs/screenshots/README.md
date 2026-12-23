@@ -1,6 +1,6 @@
 # NeonBox screenshots
 
-**[Download all five themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-All-v1.zip)** · [Theme installation](../../packaging/themes/README.md) · [Install NeonBox](../../packaging/README.md)
+**[Download all five themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-All-v2.zip)** · [Theme installation](../../packaging/themes/README.md) · [Install NeonBox](../../packaging/README.md)
 
 [Five desktops](#five-desktops) · [Dolphin and GTK](#dolphin-and-gtk) · [Toolbars](#toolbars) · [Windows](#windows) · [Shortcuts](#shortcuts) · [Desktop and session](#desktop-and-session) · [Theme editors](#theme-editors) · [Icon and palette comparisons](#icon-and-palette-comparisons)
 
@@ -12,11 +12,11 @@ Each row pairs the desktop menu with the settings used for that theme. Choose th
 
 | Theme download | Desktop and menu | Style and applications |
 | --- | --- | --- |
-| [Green Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-Green-Screen-v1.zip) | [![Green Screen desktop](desktop.png)](desktop.png) | [![Green Screen in Settings](themes.png)](themes.png) |
-| [P1 Phosphor](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-P1-Phosphor-v1.zip) | [![P1 Phosphor desktop](p1-demo.png)](p1-demo.png) | [![P1 Phosphor in Settings](p1-themes.png)](p1-themes.png) |
-| [VT Mint](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-VT-Mint-v1.zip) | [![VT Mint desktop](mint-demo.png)](mint-demo.png) | [![VT Mint in Settings](mint-themes.png)](mint-themes.png) |
-| [Red Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-Red-Screen-v1.zip) | [![Red Screen desktop](red-demo.png)](red-demo.png) | [![Red Screen in Settings](red-themes.png)](red-themes.png) |
-| [Blue Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-Blue-Screen-v1.zip) | [![Blue Screen desktop](blue-demo.png)](blue-demo.png) | [![Blue Screen in Settings](blue-themes.png)](blue-themes.png) |
+| [Green Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Green-Screen-v2.zip) | [![Green Screen desktop](desktop.png)](desktop.png) | [![Green Screen in Settings](themes.png)](themes.png) |
+| [P1 Phosphor](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-P1-Phosphor-v2.zip) | [![P1 Phosphor desktop](p1-demo.png)](p1-demo.png) | [![P1 Phosphor in Settings](p1-themes.png)](p1-themes.png) |
+| [VT Mint](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-VT-Mint-v2.zip) | [![VT Mint desktop](mint-demo.png)](mint-demo.png) | [![VT Mint in Settings](mint-themes.png)](mint-themes.png) |
+| [Red Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Red-Screen-v2.zip) | [![Red Screen desktop](red-demo.png)](red-demo.png) | [![Red Screen in Settings](red-themes.png)](red-themes.png) |
+| [Blue Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Blue-Screen-v2.zip) | [![Blue Screen desktop](blue-demo.png)](blue-demo.png) | [![Blue Screen in Settings](blue-themes.png)](blue-themes.png) |
 
 ## Dolphin and GTK
 
