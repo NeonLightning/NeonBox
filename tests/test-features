@@ -608,7 +608,7 @@ PROFILE
     cmp "$d/mirror-1.png" "$d/mirror-2.png"
     echo 'Mirrored outputs display identical images and share a toolbar passed'
 fi
-style="$PWD/assets/styles/Signal Green"
+style="$PWD/assets/styles/Green Screen"
 token=$(printf %s "$style"|base64 -w0|tr '+/' '-_'|tr -d '=')
 "$qt" apply-style "$token"
 grep -F "\"style\": \"$style\"" "$cfg/settings.json"

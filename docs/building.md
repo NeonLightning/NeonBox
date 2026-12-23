@@ -6,7 +6,7 @@ For ready-to-install downloads, follow [the distribution guide](../packaging/REA
 
 Run `./build-auto --check` to select the build and check prerequisites. Missing wayland-scanner selects the compatibility SDK on supported systems. That SDK also needs libffi and Expat development files. Both paths check gzip, bzip2 and xz. The check does not compile the full desktop.
 
-Signal Green is included. To exclude additional themes you have placed under assets/styles or assets/gtk, set `NEONBOX_LOCAL_THEMES=0` for the build. This leaves user-installed themes alone. See [licensing and notices](../licenses/README.md).
+The five console styles are included. Green Screen is the default. To exclude additional themes you have placed under assets/styles or assets/gtk, set `NEONBOX_LOCAL_THEMES=0` for the build. This leaves user-installed themes alone. See [licensing and notices](../licenses/README.md).
 
 `./build-auto` uses the installed Qt and Wayland stack when suitable and switches to the compatibility SDK on older x86-64 systems. It downloads verified sources and builds dependencies locally. It leaves host package management to the distribution. The private builds now include inih for the portal. The compatibility build also compiles patchelf when missing.
 

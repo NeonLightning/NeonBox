@@ -127,11 +127,12 @@ if [[ $locker == ON ]];then
     cp "$work/src/swaylock/pam/swaylock" "$out/native/swaylock.pam"
 fi
 install -Dm755 "$work/qt-$key/plugins/styles/libneonbox-styles.so" "$out/plugins/styles/libneonbox-styles.so"
+cp -a assets/app-themes "$out/"
 cp -a assets/palettes "$out/"
 cp assets/panels.json "$out/"
 if [[ ${NEONBOX_LOCAL_THEMES:-1} == 0 ]];then
     mkdir "$out/styles" "$out/gtk"
-    cp -a "assets/styles/Signal Green" assets/styles/{Green,Red,Blue}" Screen" "assets/styles/P1 Phosphor" "assets/styles/VT Mint" "$out/styles/"
+    cp -a assets/styles/{Green,Red,Blue}" Screen" "assets/styles/P1 Phosphor" "assets/styles/VT Mint" "$out/styles/"
 else
     cp -a assets/styles "$out/"
     mkdir "$out/gtk"

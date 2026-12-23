@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Build portable console artwork archives without distribution-specific code."""
+import hashlib
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+
+root = Path(__file__).resolve().parents[2]
+out = root / "dist/console-themes-v1"
+out.mkdir(parents=True, exist_ok=True)
+names = ["Green Screen", "P1 Phosphor", "VT Mint", "Red Screen", "Blue Screen"]
+sums = []
+for title, selected in [("All", names)] + [(n, [n]) for n in names]:
+    folder = "NeonBox-" + title.replace(" ", "-") + "-v1"
+    path = out / (folder + ".zip")
+    with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
+        for file in ("LICENSE", "packaging/themes/README.md", "packaging/themes/install.sh"):
+            archive.write(root / file, folder + "/" + Path(file).name)
+        for name in selected:
+            key = "NeonBox" + name.replace(" ", "")
+            for src in [root / "assets/styles" / name, root / "assets/palettes" / (name + ".conf"),
+                        root / "assets/app-themes/themes" / (key + "-dark"),
+                        root / "assets/app-themes/color-schemes" / (key + ".colors")]:
+                if not src.exists():
+                    raise FileNotFoundError(src)
+                for item in sorted(src.rglob("*")) if src.is_dir() else [src]:
+                    if item.is_file():
+                        archive.write(item, folder + "/" + str(item.relative_to(src.parent.parent)))
+    sums.append(hashlib.sha256(path.read_bytes()).hexdigest() + "  " + path.name)
+(out / "SHA256SUMS").write_text("\n".join(sums) + "\n")

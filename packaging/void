@@ -18,6 +18,6 @@ deps=""
 for name in bash coreutils util-linux dbus xkeyboard-config libarchive cairo libglvnd fontconfig freetype libgbm gdk-pixbuf glib mit-krb5-libs libinput lcms2 libnm pam-libs pango libpng polkit libpulseaudio librsvg libseat eudev-libudev libX11 libxkbcommon libxml2 libzstd zlib libstdc++;do
     deps="$deps $name>=0"
 done
-xbps-create -A x86_64 -n neonbox-0.1.2_1 -s 'NeonBox Wayland desktop and recovery session' \
+xbps-create -A x86_64 -n neonbox-0.1.3_1 -s 'NeonBox Wayland desktop and recovery session' \
     -l 'GPL-3.0-or-later AND GPL-2.0-only' -D "${deps# }" "$work"
-xbps-rindex -a neonbox-0.1.2_1.x86_64.xbps
+xbps-rindex -a neonbox-0.1.3_1.x86_64.xbps

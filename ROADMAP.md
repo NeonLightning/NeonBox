@@ -4,7 +4,13 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
-## After v0.1.2
+## Changes in v0.1.3
+
+Green Screen is the default. Packages contain only the five console themes.
+
+Local Arch revision 7 adds five matching KDE color schemes and GTK 3 and 4 themes. The gallery covers all five desktops, Dolphin and Settings. Separate theme ZIPs include the artwork and a user installer.
+
+Local Arch revision 6 replaces the simple line buttons with pixel artwork in four states.
 
 Local Arch revision 5 includes P1 Phosphor and VT Mint desktop styles plus editable titlebar controls and submenu arrows for all five console colors.
 
@@ -38,7 +44,7 @@ Local Arch revision 2 enables eligible XDG login entries, keeps toolbar removals
 
 ## Local packages and login sessions
 
-Version 0.1.2 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. On v0.1.0, Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.2](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) includes Linux x86-64 downloads, checksums and a source bundle.
+Version 0.1.3 has [packages](packaging/README.md) for Arch and CachyOS, Debian, Ubuntu, Devuan, Fedora, Tumbleweed, Alpine, Void glibc, Gentoo and NixOS. On v0.1.0, Debian SDDM launched normal and recovery sessions and retained the previous entries after removal. See the package guide for the verification matrix and remaining Gentoo, NixOS and graphical login checks. [Release v0.1.3](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) includes Linux x86-64 downloads, checksums and a source bundle.
 
 ## Performance and stability pass
 

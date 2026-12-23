@@ -47,6 +47,14 @@ if [[ -f .private ]];then assets=$PWD;fi
 if [[ -d "$assets/gtk/Dark Girl GTK" && ! -e "$HOME/.themes/Dark Girl GTK" ]]; then
     cp -r "$assets/gtk/Dark Girl GTK" "$HOME/.themes/"
 fi
+if [[ -d "$assets/app-themes" ]];then
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    mkdir -p "$data"/{themes,color-schemes}
+    for theme in "$assets/app-themes"/{themes,color-schemes}/NeonBox*;do
+        target="$data/${theme#"$assets/app-themes/"}"
+        if [[ ! -e $target && ! -L $target ]];then cp -R "$theme" "$target";fi
+    done
+fi
 entry(){
  cat >"$apps/org.neonlightning.neonbox.$1.desktop" <<ENTRY
 [Desktop Entry]

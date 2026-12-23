@@ -9,9 +9,10 @@ mkdir "$root"
 dest=$root/opt/neonbox
 sessions=$root/usr/share/wayland-sessions
 mkdir -p "$dest" "$sessions"
-tar -C "$src" --exclude='./install*' --exclude='./styles' --exclude='./gtk' -cf - . | tar -C "$dest" -xf -
+tar -C "$src" --exclude='./install*' --exclude='./styles' --exclude='./gtk' --exclude='./app-themes' -cf - . | tar -C "$dest" -xf -
 mkdir "$dest"/{styles,gtk}
-cp -a 'assets/styles/Signal Green' assets/styles/{Green,Red,Blue}" Screen" "assets/styles/P1 Phosphor" "assets/styles/VT Mint" "$dest/styles/"
+cp -a assets/app-themes/. "$root/usr/share/"
+cp -a assets/styles/{Green,Red,Blue}" Screen" "assets/styles/P1 Phosphor" "assets/styles/VT Mint" "$dest/styles/"
 install -m755 native/session "$dest/native/session"
 install -m755 scripts/install-tools "$dest/install-tools"
 DESTDIR="$root" "$dest/install-tools"

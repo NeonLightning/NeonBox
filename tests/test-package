@@ -11,7 +11,19 @@ test -x "$root/opt/neonbox/build/neonbox"
 test ! -e "$root/opt/neonbox/install"
 test "$(ls -A "$root"|sort|xargs)" = 'opt usr'
 test "$(ls -A "$root/usr"|sort|xargs)" = 'bin share'
-test "$(ls -A "$root/usr/share"|sort|xargs)" = 'applications wayland-sessions'
+test "$(ls -A "$root/usr/share"|sort|xargs)" = 'applications color-schemes themes wayland-sessions'
+test "$(find "$root/opt/neonbox/styles" -mindepth 1 -maxdepth 1 -type d | wc -l)" = 5
+for theme in "Green Screen" "Blue Screen" "Red Screen" "P1 Phosphor" "VT Mint";do
+    test -s "$root/opt/neonbox/styles/$theme/theme.cfg"
+    test -s "$root/opt/neonbox/palettes/$theme.conf"
+    test "$(find "$root/opt/neonbox/styles/$theme/pixmaps" -name '*.svg' | wc -l)" = 49
+done
+for name in GreenScreen RedScreen BlueScreen P1Phosphor VTMint;do
+    test -s "$root/usr/share/color-schemes/NeonBox$name.colors"
+    for version in 3 4;do
+        test -s "$root/usr/share/themes/NeonBox$name-dark/gtk-$version.0/gtk.css"
+    done
+done
 test -z "$(find "$root" -type f \( -perm /6022 -o ! -perm -004 \) -print -quit)"
 test -z "$(find "$root" -type d ! -perm -005 -print -quit)"
 test -z "$(find "$root" -xtype l -print -quit)"

@@ -1,8 +1,8 @@
-{ pkgs ? import <nixpkgs> {}, archive ? ./neonbox-0.1.2-linux-x86_64.tar.gz }:
+{ pkgs ? import <nixpkgs> {}, archive ? ./neonbox-0.1.3-linux-x86_64.tar.gz }:
 with pkgs;
 stdenv.mkDerivation {
   pname = "neonbox";
-  version = "0.1.2";
+  version = "0.1.3";
   src = archive;
   sourceRoot = ".";
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];

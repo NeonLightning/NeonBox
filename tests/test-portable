@@ -10,7 +10,7 @@ test -f .private
 for notice in GPL-3.0 GPL-2.0 README.md labwc/LICENSE wlroots/LICENSE adwaita-icon-theme.txt fonts-dejavu-core.txt xdg-activation-v1.xml;do
     test -s "licenses/$notice" || { echo "Missing notice: $notice";exit 1; }
 done
-test -f 'styles/Signal Green/theme.cfg'
+test -f 'styles/Green Screen/theme.cfg'
 echo 'Desktop, compositor and dependency notices passed'
 d=$(mktemp -d)
 cleanup(){

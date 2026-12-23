@@ -1,6 +1,6 @@
 # NeonBox
 
-## [View all 13 screenshots](docs/screenshots/README.md) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) · [Install](packaging/README.md)
+## [59 screenshots](docs/screenshots/README.md) · [Download themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v1/NeonBox-All-v1.zip) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) · [Install](packaging/README.md)
 
 NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor.
 
@@ -16,7 +16,7 @@ Right-click the desktop to browse applications and open the NeonBox tools.
 
 Right-click a task to pin it to Quicklinks, move or resize its window, or create a window rule.
 
-![Taskbar context menu with Move highlighted below Control Center](docs/screenshots/task-menu.png)
+![Taskbar context menu in P1 Phosphor](docs/screenshots/task-menu.png)
 
 **[Browse the full screenshot gallery](docs/screenshots/README.md)**
 
@@ -26,23 +26,29 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 
 ## Get started
 
-[Download NeonBox 0.1.2 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.2) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+[Download NeonBox 0.1.3 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
 
-On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/neonbox-0.1.2-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.2/SHA256SUMS) to an empty directory. From that directory run
+On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/neonbox-0.1.3-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/SHA256SUMS) to an empty directory. From that directory run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.2-1-x86_64.pkg.tar.zst
+sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.3-1-x86_64.pkg.tar.zst
 ```
 
 Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.
 
 ## Screenshots
 
+**[Compare the five desktops](docs/screenshots/README.md#five-desktops)** · [Dolphin and GTK](docs/screenshots/README.md#dolphin-and-gtk) · [Settings tabs](docs/screenshots/README.md#toolbars) · [Theme installation](packaging/themes/README.md)
+
+| Green Screen in Dolphin | Blue Screen desktop |
+| --- | --- |
+| ![Dolphin with the green KDE scheme](docs/screenshots/green-dolphin.png) | ![Blue desktop with cascading menu](docs/screenshots/blue-demo.png) |
+
 | Control Center | Menu Manager |
 | --- | --- |
 | ![Desktop tools in Control Center](docs/screenshots/control-center.png) | ![Reordering desktop menu entries](docs/screenshots/menu-manager.png) |
 | **Themes and application colors** | **Theme Maker** |
-| ![Signal Green preview and GTK and Qt options](docs/screenshots/themes.png) | ![Editing window button icons by state](docs/screenshots/button-icons.png) |
+| ![Green Screen preview and GTK and Qt options](docs/screenshots/themes.png) | ![Editing window button icons by state](docs/screenshots/button-icons.png) |
 
 [Explore Settings, task previews, shortcuts and the GTK and Qt editors](docs/screenshots/README.md)
 

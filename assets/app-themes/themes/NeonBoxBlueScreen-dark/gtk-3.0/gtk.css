@@ -1,0 +1,37 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-dark.css");
+@define-color theme_bg_color #000000;
+@define-color theme_fg_color #68bbff;
+@define-color theme_base_color #000000;
+@define-color theme_text_color #68bbff;
+@define-color theme_selected_bg_color #409fff;
+@define-color theme_selected_fg_color #000000;
+@define-color borders #1b619d;
+@define-color accent_bg_color #409fff;
+@define-color accent_fg_color #000000;
+@define-color accent_color #409fff;
+* { border-radius: 0; text-shadow: none; -gtk-icon-shadow: none; }
+window, .background, toolbar, headerbar, menubar, menu, popover, popover > contents,
+notebook, notebook > header, .sidebar, list, frame, dialog, tooltip {
+  color: #68bbff; background: #000000; border-color: #1b619d; box-shadow: none;
+}
+headerbar, toolbar, notebook > header { border-bottom: 1px solid #1b619d; }
+entry, textview, text, .view, treeview, iconview, .navigation-sidebar, scrolledwindow {
+  color: #68bbff; background: #000000; border-color: #1b619d; box-shadow: none;
+}
+button, combobox button, spinbutton, notebook tab, modelbutton {
+  color: #68bbff; background: #08284c; border: 1px solid #1b619d; box-shadow: none;
+}
+button:hover, entry:focus, notebook tab:checked, check:focus { border-color: #409fff; }
+button:active, button:checked, button.suggested-action, selection, *:selected,
+menuitem:hover, modelbutton:hover, row:selected, .view:selected, text selection {
+  background: #409fff; color: #000000;
+}
+check, radio, scale trough, progressbar trough {
+  color: #68bbff; background: #000000; border: 1px solid #1b619d; box-shadow: none;
+}
+radio { border-radius: 50%; }
+check:checked, radio:checked, switch:checked, progressbar progress, scale highlight,
+scrollbar slider { color: #000000; background: #409fff; border-color: #409fff; }
+separator { background: #1b619d; }
+*:disabled { color: #668eba; }
+*:link { color: #8fdcff; }

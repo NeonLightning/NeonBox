@@ -1605,7 +1605,7 @@ void settingsCheck() {
     }
     S active = currentStyle(cfg()), copy = active + " copy";
     if (s.deleteStyle->isEnabled() || !removableStyle(active).isEmpty() ||
-        !removableStyle(assetRoot() + "/styles/Signal Green").isEmpty())
+        !removableStyle(assetRoot() + "/styles/Green Screen").isEmpty())
         qFatal("Protected style marked removable");
     select(s.themes, copy);
     if (!s.deleteStyle->isEnabled() || removableStyle(copy) != copy)
@@ -1620,7 +1620,7 @@ void settingsCheck() {
             qFatal("Delete confirmation failed for %d", int(answer));
     }
     qInfo() << "Settings shortcuts, protected themes, cancel and move to Trash passed";
-    select(s.themes, assetRoot() + "/styles/Signal Green");
+    select(s.themes, assetRoot() + "/styles/Green Screen");
     s.heightBox->setValue(0);
     s.opacity->setValue(0);
     s.alphas["toolbar"]->setValue(67);

@@ -64,7 +64,7 @@ void editorChecks() {
         qInfo() << "Application theme migration and independent scopes passed";
     }
     auto c = cfg();
-    c["style"] = assetRoot() + "/styles/Signal Green";
+    c["style"] = assetRoot() + "/styles/Green Screen";
     saveApplicationThemes(c, gtkName(c), J{{"colors", "fluxbox"}});
     save("settings.json", c);
     for (auto kind : words("maker qt gtk")) {

@@ -26,7 +26,7 @@ The private build includes sources.sha256 and, for the SDK, compat.sha256. The f
 
 ## Desktop artwork
 
-The repository ships Signal Green and five console styles with original SVG icons and Qt palettes (Green Screen, Red Screen, Blue Screen, P1 Phosphor and VT Mint). Optional styles in assets/styles and GTK themes in assets/gtk remain local and retain their own licenses. Use `NEONBOX_LOCAL_THEMES=0 ./build-auto` to include only the bundled themes. The system package staging script always makes this selection.
+The repository ships five console styles with original SVG icons, Qt palettes, KDE schemes and GTK stylesheets (Green Screen, Red Screen, Blue Screen, P1 Phosphor and VT Mint). Optional styles in assets/styles and GTK themes in assets/gtk remain local and retain their own licenses. Use `NEONBOX_LOCAL_THEMES=0 ./build-auto` to include only the bundled themes. The system package staging script always makes this selection.
 
 ## Before redistribution
 

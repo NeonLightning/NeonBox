@@ -16,6 +16,14 @@ In **Themes → Style and applications**, choose **Green Screen** as the desktop
 
 ![The three Screen themes with both Qt styles](../screenshots/console-rgb.png)
 
+## Dolphin and GTK
+
+[Compare all five themes](../screenshots/README.md#dolphin-and-gtk) or [install the separate downloads](../../packaging/themes/README.md).
+
+For Dolphin, open **Settings → Color Scheme** and select a KDE scheme such as **NeonBox Green Screen**. An explicit Dolphin scheme can override the desktop palette. Reopen Dolphin to pick up a different Qt widget style. Use the default scheme to remove an app-specific override.
+
+For GTK 3 and 4, select the matching GTK theme in NeonBox Settings. For example, **NeonBoxGreenScreen-dark** pairs with **Green Screen**. Applications with their own styles may ignore this setting.
+
 ## Shared or per-theme settings
 
 Open **Themes → Style and applications**. By default, switching NeonBox themes keeps the GTK theme, Qt style and Qt color selection. On upgrade, the active theme’s application settings become the shared defaults. Existing per-theme choices remain saved.

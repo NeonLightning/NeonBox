@@ -3,30 +3,36 @@
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1] / "assets/styles"
-# A 22-unit grid matches the 24-pixel title bar, with one pixel of padding per side.
+# Each bit is a two-pixel square at the default title height.
+# Keep the glyphs on a 9 x 9 grid inside the 22 x 22 button.
 glyphs = {
-    "menuicon": "M4 5H18V17H4Z M7 8L10 11L7 14 M12 14H15",
-    "menu": "M5 6H17 M5 11H14 M5 16H17",
-    "stick": "M8 5H14V9L17 12V13H5V12L8 9Z M11 13V18",
-    "stuck": "M8 5H14V9L17 12V13H5V12L8 9Z M11 13V18 M9 8H13 M8 11H14 M6 18H16",
-    "shade": "M5 5H17 M6 15L11 10L16 15",
-    "unshade": "M5 5H17 M6 10L11 15L16 10",
-    "lhalf": "M4 5H18V17H4Z M6 6V16 M8 6V16 M10 6V16",
-    "rhalf": "M4 5H18V17H4Z M12 6V16 M14 6V16 M16 6V16",
-    "iconify": "M5 16H17",
-    "maximize": "M5 5H17V17H5Z M6 8H16",
-    "maximize.toggled": "M5 9H13V17H5Z M9 7V5H17V13H15",
-    "close": "M5 5L17 17 M17 5L5 17",
+    "menuicon": [0x000,0x080,0x040,0x020,0x010,0x020,0x040,0x08f,0x000],
+    "menu": [0x000,0x1c7,0x145,0x1c7,0x000,0x1c7,0x147,0x1c7,0x000],
+    "stick": [0x010,0x038,0x044,0x082,0x101,0x082,0x044,0x038,0x010],
+    "stuck": [0x010,0x038,0x07c,0x0ee,0x1c7,0x0ee,0x07c,0x038,0x010],
+    "shade": [0x0fe,0x000,0x010,0x038,0x06c,0x0c6,0x010,0x028,0x044],
+    "unshade": [0x044,0x028,0x010,0x0c6,0x06c,0x038,0x010,0x000,0x0fe],
+    "lhalf": [0x000,0x100,0x124,0x148,0x190,0x148,0x124,0x100,0x000],
+    "rhalf": [0x000,0x001,0x049,0x025,0x013,0x025,0x049,0x001,0x000],
+    "iconify": [0x000,0x010,0x010,0x054,0x038,0x010,0x000,0x0fe,0x000],
+    "maximize": [0x1c7,0x183,0x145,0x000,0x010,0x000,0x145,0x183,0x1c7],
+    "maximize.toggled": [0x101,0x0aa,0x06c,0x000,0x010,0x000,0x06c,0x0aa,0x101],
+    "close": [0x07c,0x0fe,0x1ff,0x133,0x133,0x1ef,0x0fe,0x054,0x054],
 }
 
 
 def render(path, data, ink, fill, marker=False):
-    bg = '<rect x="1" y="1" width="20" height="20" fill="%s"/>' % fill if fill else ""
-    outline = '<path d="%s" stroke="#000000" stroke-width="6"/>' % data if marker else ""
+    bg = '<path fill="%s" d="M3 1H19V3H21V19H19V21H3V19H1V3H3Z"/>' % fill if fill else ""
+    if marker:
+        shape = f'<path d="{data}" fill="none" stroke="#000000" stroke-width="6"/>' \
+                f'<path d="{data}" fill="none" stroke="{ink}" stroke-width="3"/>'
+    else:
+        bits = "".join(f"M{2*x+2} {2*y+2}h2v2h-2Z" for y, row in enumerate(data)
+                       for x in range(9) if row & (256 >> x))
+        shape = f'<path d="{bits}" fill="{ink}"/>'
     path.write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">'
-        + bg + '<g fill="none" stroke-linejoin="miter">' + outline
-        + f'<path d="{data}" stroke="{ink}" stroke-width="2"/></g></svg>\n'
+        + bg + shape + '</svg>\n'
     )
 
 
@@ -48,6 +54,6 @@ for name in ("Green Screen", "Red Screen", "Blue Screen", "P1 Phosphor", "VT Min
             filename = key + suffix + ".svg"
             render(pix / filename, data, ink, fill)
             refs.append(f"window.{key}{suffix}.pixmap: {filename}")
-    render(pix / "submenu.svg", "M7 4L14 11L7 18", values["menu.frame.textColor"], None, True)
+    render(pix / "submenu.svg", "M6 4H9V7H12V10H15V12H12V15H9V18H6", values["menu.frame.textColor"], None, True)
     refs.append("menu.submenu.pixmap: submenu.svg")
     cfg.write_text(body + "\n" + "\n".join(refs) + "\n")

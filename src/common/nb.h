@@ -30,12 +30,10 @@ inline S themeDir() {
     return dataDir() + "themes/NeonBox/labwc/";
 }
 inline S currentStyle(J c) {
-    if (c["style"].isString())
-        return c["style"].toString();
-    static const S fallback = QFileInfo::exists(assetRoot() + "/styles/monochrome-green")
-                                  ? assetRoot() + "/styles/monochrome-green"
-                                  : assetRoot() + "/styles/Signal Green";
-    return fallback;
+    const auto selected = c["style"].toString();
+    if (!selected.isEmpty() && QFileInfo::exists(selected))
+        return selected;
+    return assetRoot() + "/styles/Green Screen";
 }
 inline L words(S s) {
     return s.split(' ', Qt::SkipEmptyParts);
