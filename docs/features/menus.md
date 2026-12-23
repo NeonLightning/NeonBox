@@ -4,6 +4,10 @@
 
 Use Up and Down to highlight an entry. Enter or keypad Enter moves into a highlighted folder or launches a highlighted application. Right enters a folder, Left returns to its parent, and Escape closes the menu.
 
+Long menus scroll with the mouse wheel, touchpad, arrow keys, Page Up and Page Down. Home and End jump to the first and last selectable entries.
+
+Type in the desktop menu or click its title to search launchers and commands across nested folders. Backspace edits the query. Click a result or press Enter to run it. Escape returns to the menu. Search skips dynamically generated pipe menus. Dragging the title still detaches the menu.
+
 To move an application into a new category, open **Applications**, create the folder, move the entry into it and preview the result. Apply the changes, then check both the desktop menu and **Quicklinks → Add from menu…**. To change only where the NeonBox submenu appears, use **Layout** instead.
 
 Right-click the desktop and open **NeonBox → Menu Manager**, use Control Center, or run `neonbox-menus`.

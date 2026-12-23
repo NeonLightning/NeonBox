@@ -37,6 +37,10 @@ int main(int argc, char **argv) {
             int x = ((2 - step) * atoi(argv[2]) + step * atoi(argv[4])) / 2;
             int y = ((2 - step) * atoi(argv[3]) + step * atoi(argv[5])) / 2;
             zwlr_virtual_pointer_v1_motion_absolute(p, stamp, x, y, 2560, 720);
+        } else if (atoi(argv[1]) == 4 || atoi(argv[1]) == 5) {
+            if (i == 1)
+                zwlr_virtual_pointer_v1_axis(p, stamp, WL_POINTER_AXIS_VERTICAL_SCROLL,
+                    wl_fixed_from_int(atoi(argv[1]) == 4 ? -15 : 15));
         } else if (atoi(argv[1]) != 0)
             zwlr_virtual_pointer_v1_button(p, stamp, button, i == 1);
         zwlr_virtual_pointer_v1_frame(p);

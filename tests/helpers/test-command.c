@@ -65,6 +65,13 @@ int main(int argc, char **argv) {
     const int *keys = test_menu ? menu : command;
     if (test_menu) zwp_virtual_keyboard_v1_modifiers(kbd, 0, 0, 0, 0);
     unsigned count = (test_menu ? sizeof(menu) : sizeof(command)) / sizeof(int);
+    int custom[64];
+    if (argc > 2 && argc <= 66 && !strcmp(argv[1], "--codes")) {
+        count = argc - 2;
+        for (unsigned i = 0; i < count; ++i) custom[i] = atoi(argv[i + 2]);
+        keys = custom;
+        test_menu = 1;
+    }
     for (unsigned i = 0; i < count; ++i) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);

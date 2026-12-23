@@ -6,6 +6,8 @@ Run `./tests/test-package` after a private build to check staged permissions, se
 
 Run tests from the repository root. Each graphical suite starts a disposable desktop or isolated client. Keep generated files under `build/`.
 
+Run `./tests/test-menu-input` with Pillow, wayland-scanner, wayland-client and xkbcommon development files to exercise a 91-entry menu, search, pointer input and full-desktop screenshots on two headless outputs.
+
 ## Unified runner
 
 ```sh

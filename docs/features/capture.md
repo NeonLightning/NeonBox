@@ -2,6 +2,8 @@
 
 # Screenshots and screen sharing
 
+While a desktop menu is open, press **Print Screen** or another configured NeonBox screenshot shortcut to save all displays immediately, including the menu. Look in your Pictures folder for a timestamped NeonBox PNG. The menu stays open.
+
 Press **Print Screen**, **Super+Print** or **Super+Shift+S** and choose all displays, a single output, a window or an area within one output. Set a delay before pressing **Capture** if needed. For a window, click the app or its title bar. NeonBox renders the client surface at logical resolution, excluding compositor decorations and overlapping applications. For an area, drag from one corner to the opposite corner. Press Esc to cancel. For a scripted capture from a private build, run the following inside NeonBox from the checkout root.
 
 ```sh

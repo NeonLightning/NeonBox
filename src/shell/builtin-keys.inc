@@ -73,6 +73,8 @@ void writeDesktopKeys(QXmlStreamWriter &xml, const J &c) {
         emitted = true;
         xml.writeStartElement("keybind");
         xml.writeAttribute("key", key);
+        if (item.id == "print" || item.id == "printSuper" || item.id == "snip")
+            xml.writeAttribute("nbshot", "yes");
         xml.writeEmptyElement("action");
         xml.writeAttribute("name", item.action);
         for (auto it = item.args.begin(); it != item.args.end(); ++it)

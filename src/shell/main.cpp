@@ -762,6 +762,15 @@ static bool menu() {
     return writeFile(root() + "menu.xml", menuXml(cfg(), desktopEntries()));
 }
 void generate(J c) {
+    const S cursorFile = root() + "environment.d/80-neonbox-cursor.env";
+    const S cursor = c["cursorTheme"].toString();
+    if (cursor.isEmpty() || cursor.contains(QRegularExpression(R"([/$~\x00-\x1f])"))) {
+        QFile::remove(cursorFile);
+    } else {
+        const int size = qBound(12, c["cursorSize"].toInt(24), 128);
+        writeFile(cursorFile, "XCURSOR_THEME=" + cursor.toUtf8() + "\nXCURSOR_SIZE=" +
+                              QByteArray::number(size) + "\n");
+    }
     Theme t(currentStyle(c), c);
     t.compile(c);
     QByteArray data;
@@ -1168,6 +1177,20 @@ int main(int argc, char **argv) {
     }
     if (mode == "capture")
         return captureCommand(args);
+    if (mode == "menu-shot") {
+        // Capture before mapping any dialog or notification over the menu.
+        auto folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
+        if (folder.isEmpty())
+            folder = QDir::homePath();
+        S path = folder + "/NeonBox-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz") + ".png";
+        int status = !QDir().mkpath(folder) || captureCommand({"all", path});
+        QDBusInterface notices("org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                               "org.freedesktop.Notifications");
+        notices.call("Notify", S("NeonBox"), uint(0), S("camera-photo"),
+                     status ? S("Screenshot failed") : S("Screenshot saved"),
+                     path.toHtmlEscaped(), QStringList{}, QVariantMap{}, 4000);
+        return status;
+    }
     if (mode == "screenshot")
         return screenshot();
     if (mode == "clipboard")

@@ -1,0 +1,128 @@
+#!/bin/bash
+# Exercise oversized desktop menus with virtual keyboard and pointer devices.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+cleanup(){
+    for i in {1..50};do
+        if ! mountpoint -q "$d/doc";then
+            rm -rf --one-file-system "$d" 2>/dev/null && return 0
+        fi
+        sleep .1
+    done
+    echo "Document portal still mounted. Keeping $d" >&2
+}
+trap cleanup EXIT
+proto=build/private-work/src/wlroots/protocol
+for part in keyboard pointer; do
+    xml=$proto/virtual-keyboard-unstable-v1.xml
+    if [[ $part == pointer ]]; then xml=$proto/wlr-virtual-pointer-unstable-v1.xml; fi
+    wayland-scanner client-header "$xml" "$d/$part.h"
+    wayland-scanner private-code "$xml" "$d/$part.c"
+done
+cc -I"$d" tests/helpers/test-command.c "$d/keyboard.c" -lwayland-client -lxkbcommon -o "$d/key"
+cc -I"$d" tests/helpers/test-drag.c "$d/pointer.c" -lwayland-client -o "$d/click"
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME XCURSOR_THEME XCURSOR_SIZE
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=2 GSETTINGS_BACKEND=memory
+cd build/private
+export HOME="$d" XDG_RUNTIME_DIR="$d" XDG_CONFIG_HOME="$d/.config"
+export XDG_DATA_HOME="$d/data" XDG_STATE_HOME="$d/state" XDG_CACHE_HOME="$d/cache"
+export XDG_CONFIG_DIRS="$d/etc" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$d/no-system"
+mkdir -p "$XDG_CONFIG_HOME/neonbox"
+printf "None F2 :RootMenu\nOnDesktop Mouse3 :RootMenu\n" > "$XDG_CONFIG_HOME/neonbox/keys"
+dbus-run-session -- bash -se <<'TEST'
+native/session >"$HOME/log" 2>&1 & server=$!
+trap 'kill "$server" 2>/dev/null || :;wait || :' EXIT
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LABWC_PID=$server
+qt=./build/neonbox-qt
+cfg="$XDG_CONFIG_HOME/neonbox"
+for i in {1..100};do test -s "$cfg/panel.pid" && break;sleep .1;done
+test -s "$cfg/panel.pid"
+{
+    echo '<openbox_menu><menu id="root-menu"><separator label="Applications"/>'
+    for i in {1..90}; do
+        echo "<item label='Item $i'><action name='Execute' command='touch $HOME/ran-$i'/></item>"
+    done
+    echo "<menu id='apps-test' label='Tools'><item label='Zebra'><action name='Execute' command='touch $HOME/zebra'/></item>"
+    for i in {1..65}; do
+        echo "<item label='Subitem $i'><action name='Execute' command='touch $HOME/sub-$i'/></item>"
+    done
+    echo "</menu>"
+    echo '</menu></openbox_menu>'
+} > "$cfg/menu.xml"
+kill -HUP "$server"
+sleep .6
+keys(){ "$HOME/key" --codes "$@"; }
+pointer(){ "$HOME/click" "$1" "$2" "$3" "$2" "$3"; }
+pointer 0 100 100
+"$qt" capture all "$HOME/before.png"
+# F2, Page Down, Page Up, End, Up. The final item is a folder.
+keys 60 109 104 107 103
+"$qt" capture all "$HOME/end.png"
+keys 99
+for i in {1..30}; do shot=$(find "$HOME" -name 'NeonBox-*.png' -print -quit); [[ -z $shot ]] || break; sleep .1;done
+test -s "$shot"
+python3 - "$HOME/before.png" "$HOME/end.png" "$shot" <<'PY'
+from PIL import Image, ImageChops
+import sys
+before, end, shot = [Image.open(p).convert('RGB') for p in sys.argv[1:]]
+assert shot.size == (2560,720), shot.size
+box = (100, 0, 260, 660)
+assert ImageChops.difference(before.crop(box),end.crop(box)).getbbox()
+assert not ImageChops.difference(shot.crop(box),end.crop(box)).getbbox()
+PY
+keys 28
+test -f "$HOME/ran-90"
+echo 'End, Up, Enter and full desktop screenshot with menu passed'
+keys 60 107 106 107 28
+test -f "$HOME/sub-65"
+echo "Scrolled nested folder and launched last entry"
+# F2, z, x (no matches), Backspace, e, Enter.
+keys 60 44 45 14 18 28
+test -f "$HOME/zebra"
+rm "$HOME/zebra"
+keys 60 44 1 102 28
+test -f "$HOME/ran-1"
+echo 'Recursive search, correction, Escape and Home passed'
+pointer 3 100 100
+pointer 5 135 85
+pointer 1 135 85
+test -f "$HOME/ran-6"
+echo "Right click, wheel down and click passed"
+pointer 3 100 100
+pointer 5 135 85
+pointer 4 135 85
+pointer 1 135 85
+test -f "$HOME/ran-3"
+pointer 3 100 100
+pointer 1 135 28
+keys 44 18
+pointer 1 135 50
+test -f "$HOME/zebra"
+echo "Wheel up, title search and click passed"
+# Check the environment inherited by a menu-launched application after reload.
+cat >"$HOME/probe" <<'PROBE'
+#!/bin/sh
+printf '%s %s\n' "$XCURSOR_THEME" "$XCURSOR_SIZE" > "$HOME/result"
+PROBE
+chmod +x "$HOME/probe"
+for choice in Adwaita default;do
+    if [[ $choice == default ]];then
+        echo '{}' > "$cfg/settings.json"
+    else
+        echo '{"cursorTheme":"Adwaita","cursorSize":36}' > "$cfg/settings.json"
+    fi
+    "$qt" generate
+    echo "<openbox_menu><menu id='root-menu'><item label='Probe'><action name='Execute' command='$HOME/probe'/></item></menu></openbox_menu>" > "$cfg/menu.xml"
+    kill -HUP "$server"
+    sleep .5
+    keys 60 108 28
+    if [[ $choice == default ]];then
+        grep -qx ' ' "$HOME/result"
+    else
+        grep -qx 'Adwaita 36' "$HOME/result"
+    fi
+    rm "$HOME/result"
+done
+echo 'Cursor theme, size and session default restored after reload'
+TEST

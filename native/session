@@ -98,6 +98,7 @@ fi
 if [[ -f "$theme_plugins/platformthemes/libneonbox.so" ]];then
     export QT_PLUGIN_PATH="$theme_plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" QT_QPA_PLATFORMTHEME=neonbox
 fi
+export NEONBOX_MENU_CAPTURE="$PWD/build/neonbox-qt"
 export PATH="$HOME/.local/bin:$PATH"
 compositor=$HOME/.local/bin/neonbox
 printf -v startup '%q supervise-panel' "$PWD/build/neonbox-qt"

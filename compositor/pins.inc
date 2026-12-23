@@ -68,6 +68,7 @@ static void pin_position(struct menu *menu, int x, int y) {
         output_nearest_to(menu->server, menu->server->seat.cursor->x, menu->server->seat.cursor->y);
     if (output) {
         struct wlr_box area = output_usable_area_in_layout_coords(output);
+        if (menu->limit != area.height) menu_layout(menu, area.height, 0);
         x = MAX(area.x, MIN(x, area.x + area.width - menu->size.width));
         y = MAX(area.y, MIN(y, area.y + area.height - menu->size.height));
     }
@@ -144,6 +145,11 @@ bool nb_menu_release(struct server *server, struct wlr_scene_node *node, unsigne
     if (moved || !node || node_menuitem_from_node(node) != item)
         return true;
     struct menu *menu = item->parent;
+    if (!menu->pin && server->menu_current == menu && button == BTN_LEFT) {
+        query[0] = 0;
+        search_update(server);
+        return true;
+    }
     if (button == BTN_RIGHT && menu->pin == menu && item->type == LAB_MENU_TITLE) {
         pin_idle(menu);
         pin_destroy(menu);

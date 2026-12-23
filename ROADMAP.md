@@ -1,10 +1,16 @@
 # NeonBox work order
 
-## Next step — implement the Slit
+## Next step — freeze screenshots before choosing the target
+
+Freeze all displays as soon as the screenshot shortcut is pressed, including open menus and transient UI. Then let the user choose the whole desktop, one screen, a window or a region from that frozen frame. Keep the picker out of the image and discard the snapshot on cancellation.
+
+## Then — implement the Slit
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
 ## After v0.1.3
+
+Desktop menus scroll by wheel or keyboard, support type-to-search across folders and allow a full-desktop screenshot while open. Themes includes a cursor theme and size selector.
 
 The bundled GLES renderer can sleep on GPU completion fences when `sync-render` is enabled. The original completion barrier remains the fallback. Use `tests/profile --gpu` for repeatable two-output measurements.
 

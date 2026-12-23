@@ -26,6 +26,8 @@ For GTK 3 and 4, select the matching GTK theme in NeonBox Settings. For example,
 
 ## Shared or per-theme settings
 
+In **Themes → Style and applications**, choose **Cursor theme** and **Size**, then apply. The desktop pointer updates on reload. Applications that draw their own pointer may need restarting or a new session. **Session default** removes the NeonBox override. The cursor choice is independent of the desktop style.
+
 Open **Themes → Style and applications**. By default, switching NeonBox themes keeps the GTK theme, Qt style and Qt color selection. On upgrade, the active theme’s application settings become the shared defaults. Existing per-theme choices remain saved.
 
 Enable **Remember application themes per NeonBox theme** to restore the selected theme’s choices. Themes without saved choices start with the shared defaults. Choose the application settings and apply before switching themes. Turn the option off and apply to return to your shared settings. The GTK and Qt editors use the same option when applying changes.

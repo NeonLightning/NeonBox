@@ -27,3 +27,5 @@ test "$(grep -c 'wlr_renderer_autocreate(server->backend)' src/server.c)" = 2
 sed -i -e 's/wlr_renderer_autocreate(server->backend)/neonbox_renderer(server->backend)/g' \
     -e '/^static void$/{N;s/^static void\nhandle_renderer_lost(/#include "renderer.inc"\n\nstatic void\nhandle_renderer_lost(/;P;D;}' src/server.c
 grep -q 'include "renderer.inc"' src/server.c
+patch -p1 < "$patch_dir/menu-scroll.patch"
+cp "$patch_dir/scroll.inc" "$patch_dir/search.inc" src/menu/

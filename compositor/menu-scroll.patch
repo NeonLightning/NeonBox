@@ -1,0 +1,161 @@
+--- a/include/config/keybind.h
++++ b/include/config/keybind.h
+@@ -20 +20 @@
+-	bool nb_hide, nb_switch, nb_toggle;
++	bool nb_shot, nb_hide, nb_switch, nb_toggle;
+--- a/include/menu/menu.h
++++ b/include/menu/menu.h
+@@ -21,0 +22,2 @@
++    int height, index;
++    bool sticky;
+@@ -43,0 +46,2 @@
++    struct wlr_scene_tree *frame;
++    int limit, offset, max_offset, visible;
+@@ -70,0 +75,2 @@
++bool nb_menu_key(struct server *, uint32_t);
++void nb_menu_scroll(struct wlr_scene_node *, int);
+--- a/src/config/rcxml.c
++++ b/src/config/rcxml.c
+@@ -537 +537,3 @@
+-	} else if(!strcmp(nodename,"nbhide")){
++	} else if (!strcmp(nodename, "nbshot")) {
++        state->current_keybind->nb_shot = true;
++    } else if(!strcmp(nodename,"nbhide")){
+--- a/src/config/session.c
++++ b/src/config/session.c
+@@ -250,0 +251,15 @@
++    // Removing a generated cursor override should restore the login environment.
++    static bool initialized;
++    static const char *keys[] = {"XCURSOR_THEME", "XCURSOR_SIZE"};
++    static char *initial[2];
++    for (int i = 0; i < 2; ++i) {
++        if (!initialized) {
++            const char *value = getenv(keys[i]);
++            initial[i] = value ? xstrdup(value) : NULL;
++        } else if (initial[i]) {
++            setenv(keys[i], initial[i], 1);
++        } else {
++            unsetenv(keys[i]);
++        }
++    }
++    initialized = true;
+--- a/src/input/cursor.c
++++ b/src/input/cursor.c
+@@ -1103,0 +1104 @@
++static double menu_press_x, menu_press_y;
+@@ -1121,0 +1123,2 @@
++    menu_press_x = seat->cursor->x;
++    menu_press_y = seat->cursor->y;
+@@ -1223 +1226,5 @@
+-		if (time_msec - press_msec > rc.menu_ignore_button_release_period) {
++		/* A long stationary opening click is not a drag-to-select. */
++        if (press_msec && fabs(seat->cursor->x - menu_press_x) < 4 &&
++                fabs(seat->cursor->y - menu_press_y) < 4)
++            return notify;
++        if (time_msec - press_msec > rc.menu_ignore_button_release_period) {
+@@ -1225 +1232,5 @@
+-				menu_call_selected_actions(server);
++				if (press_msec == 0) {
++                    menu_call_actions(ctx.node);
++                } else {
++                    menu_call_selected_actions(server);
++                }
+@@ -1435,0 +1447,4 @@
++        if (ctx->type == LAB_SSD_MENU) {
++            if (info.run_action) nb_menu_scroll(ctx->node, info.direction);
++            return true;
++        }
+--- a/src/input/keyboard.c
++++ b/src/input/keyboard.c
+@@ -444 +444,2 @@
+-		switch (syms->syms[i]) {
++		if (nb_menu_key(server, syms->syms[i])) return;
++        switch (syms->syms[i]) {
+@@ -595 +596,7 @@
+-            else handle_menu_keys(server, &keyinfo.translated);
++            else if (bound && bound->nb_shot) {
++                char *qt = getenv("NEONBOX_MENU_CAPTURE");
++                if (qt && !keyboard->keybind_repeat) {
++                    char *argv[] = {qt, "menu-shot", NULL};
++                    g_spawn_async(NULL, argv, NULL, 0, NULL, NULL, NULL, NULL);
++                }
++            } else handle_menu_keys(server, &keyinfo.translated);
+--- a/src/menu/menu.c
++++ b/src/menu/menu.c
+@@ -3,0 +4,3 @@
++#include <glib.h>
++#include <limits.h>
++#include <xkbcommon/xkbcommon.h>
+@@ -52,0 +56,3 @@
++static void search_restore(struct server *);
++static void search_update(struct server *);
++static char query[256];
+@@ -389,0 +396,2 @@
++#include "scroll.inc"
++
+@@ -425,0 +434 @@
++        int top = item_y;
+@@ -437,8 +446 @@
+-	}
+-	menu->size.height = item_y + theme->menu_border_width;
+-
+-    if (theme->menu_frame_image) {
+-        struct wlr_scene_buffer *cells[9] = {0};
+-        neon_frame(menu->scene_tree, cells, theme->menu_frame_image, 0,
+-            menu->size.width, menu->size.height, theme->menu_border_width);
+-        return;
++        item->height = item_y - top;
+@@ -446,7 +448,3 @@
+-    float transparent[4] = {0};
+-    struct scaled_rect_buffer *bg_buffer = scaled_rect_buffer_create(
+-		menu->scene_tree, menu->size.width, menu->size.height,
+-		theme->menu_border_width, transparent,
+-		theme->menu_border_color);
+-	assert(bg_buffer);
+-	wlr_scene_node_lower_to_bottom(&bg_buffer->scene_buffer->node);
++    menu->frame = NULL;
++    menu->limit = 0;
++    menu_frame(menu, item_y + theme->menu_border_width);
+@@ -953 +950,0 @@
+-	struct theme *theme = menu->server->theme;
+@@ -965 +962,3 @@
+-	/* Policy for menu placement */
++	menu_layout(menu, usable.height, 0);
++
++    /* Policy for menu placement */
+@@ -1000,8 +998,0 @@
+-	struct menuitem *item;
+-	wl_list_for_each(item, &menu->menuitems, link) {
+-		if (!item->submenu) {
+-			continue;
+-		}
+-		anchor_rect = get_item_anchor_rect(theme, item);
+-		menu_configure(item->submenu, anchor_rect);
+-	}
+@@ -1324 +1315,2 @@
+-	pins_finish();
++	search_restore(server);
++    pins_finish();
+@@ -1697 +1689,2 @@
+-	/* We are on an item that has new focus */
++	menu_reveal(item);
++    /* We are on an item that has new focus */
+@@ -1716 +1709,2 @@
+-		wlr_scene_node_raise_to_top(&item->submenu->scene_tree->node);
++        menu_configure(item->submenu, get_item_anchor_rect(item->parent->server->theme, item));
++        wlr_scene_node_raise_to_top(&item->submenu->scene_tree->node);
+@@ -1745,0 +1740,2 @@
++#include "search.inc"
++
+@@ -1786,2 +1782,7 @@
+-	menu_close(server->menu_current);
+-	server->menu_current = NULL;
++	if (item->source) {
++        if (item->parent->pin) return false;
++        item = item->source;
++        search_restore(server);
++    }
++    menu_close(server->menu_current);
++    server->menu_current = NULL;
+@@ -1890,0 +1892 @@
++    search_restore(server);

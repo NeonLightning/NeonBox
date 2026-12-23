@@ -341,6 +341,8 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         m->popup(QCursor::pos());
     }
+    QComboBox *pointerTheme = combo();
+    QSpinBox *pointerSize = spin(12, 128, c["cursorSize"].toInt(24), " px");
     QCheckBox *perStyleApps = new QCheckBox("Remember application themes per NeonBox theme");
     QPushButton *deleteStyle = nullptr;
     void removeStyle() {
@@ -683,6 +685,8 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         if (!shortcuts.saveDefaults(c) || !shortcuts.commit())
             return;
+        c["cursorTheme"] = val(pointerTheme);
+        c["cursorSize"] = pointerSize->value();
         c["style"] = path;
         c["perStyleApps"] = perStyleApps->isChecked();
         auto prefs = qtPrefs(c);
@@ -1185,6 +1189,37 @@ class Settings : public QWidget, public ApplicationFolders {
         field(0, "GTK theme", gtk);
         field(1, "Qt style", qt);
         field(2, "Qt colors", colors);
+        pointerTheme->addItem("Session default", "");
+        L roots = qEnvironmentVariable("XCURSOR_PATH").split(':', Qt::SkipEmptyParts);
+        if (roots.isEmpty()) {
+            roots << home() + "/.icons";
+            for (auto dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+                roots << dir + "/icons";
+        }
+        L names;
+        for (auto dir : roots) {
+            if (dir.startsWith("~/"))
+                dir.replace(0, 1, home());
+            for (auto name : QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                const S prefix = dir + "/" + name + "/cursors/";
+                if ((QFile::exists(prefix + "left_ptr") || QFile::exists(prefix + "default"))
+                    && !names.contains(name))
+                    names << name;
+            }
+        }
+        names.sort(Qt::CaseInsensitive);
+        for (auto name : names)
+            pointerTheme->addItem(name, name);
+        auto saved = c["cursorTheme"].toString();
+        if (!saved.isEmpty() && !names.contains(saved))
+            pointerTheme->addItem(saved + " (missing)", saved);
+        select(pointerTheme, saved);
+        field(3, "Cursor theme", pointerTheme);
+        apps->addWidget(new QLabel("Size"), 3, 2);
+        apps->addWidget(pointerSize, 3, 3, 1, 2);
+        auto updateSize = [this] { pointerSize->setEnabled(!val(pointerTheme).isEmpty()); };
+        connect(pointerTheme, &QComboBox::currentIndexChanged, this, updateSize);
+        updateSize();
         action(0, 2, "Preview GTK 3", [this] { gtkPreview(val(gtk), "3"); });
         action(0, 3, "Install GTK…", [this] { installTheme(this, "GTK"); });
         action(0, 4, "Edit GTK…", [this] { openEditor(this, {"gtk", val(gtk)}); });
