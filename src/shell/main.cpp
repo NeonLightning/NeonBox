@@ -956,8 +956,8 @@ void apply(J c, A p) {
     refreshDesktopStyle(c);
 }
 void refreshDesktopStyle(J c) {
-    generate(c);
     appearance(c);
+    generate(c);
     reload();
 }
 void editorChecks();

@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Compile NeonBox 16-cell terminal glyphs into scalable freedesktop themes."""
+from pathlib import Path
+import re
+
+root = Path(__file__).resolve().parents[1]
+# Shapes use integer coordinates. A filled silhouette keeps glyphs legible on light desktops.
+folder = 'M1 3H7V4H15V14H1Z'
+page = 'M3 1H10V2H11V3H12V4H13V15H3Z'
+screen = 'M2 1H14V2H15V12H14V13H10V14H13V15H3V14H6V13H2V12H1V2H2Z'
+panel = 'M2 1H14V2H15V14H14V15H2V14H1V2H2Z'
+disk = 'M2 1H13V2H14V3H15V15H1V1Z'
+house = 'M1 7H2V6H3V5H4V4H5V3H6V2H7V1H9V2H10V3H11V4H12V5H13V6H14V7H15V9H13V15H3V9H1Z'
+roundel = 'M5 1H11V2H13V3H14V5H15V11H14V13H13V14H11V15H5V14H3V13H2V11H1V5H2V3H3V2H5Z'
+# A slash separates scan lines. Each hexadecimal digit encodes four lit cells.
+glyphs = {}
+def add(names, body, bits, x, y, detail=''):
+    data = ''.join(f'M{x+i} {y+j}h1v1h-1Z' for j,row in enumerate(bits.split('/'))
+                   for i,v in enumerate(f'{int(row,16):0{4*len(row)}b}') if v=='1')
+    for name in names.split():
+        glyphs[name] = (body, data, detail)
+
+def folder_icon(names, bits):
+    add(names, folder, bits, 4, 6, 'M2 4H6V5H14V6H2Z M2 12H14V13H2Z')
+
+folder_icon('folder inode-directory system-file-manager org.kde.dolphin dolphin nautilus org.gnome.Nautilus thunar pcmanfm','00/00/00/00/00')
+folder_icon('folder-download download','18/18/7e/3c/18/ff')
+folder_icon('folder-documents','7e/40/7e/40/7e')
+folder_icon('folder-music','1e/12/12/76/66')
+folder_icon('folder-pictures folder-photos','02/22/70/f8/ff')
+folder_icon('folder-videos','60/78/7e/78/60')
+folder_icon('folder-publicshare folder-remote folder-network','18/7e/5a/7e/18')
+folder_icon('folder-templates','fc/84/9f/91/1f')
+folder_icon('folder-desktop','ff/81/ff/18/3c')
+folder_icon('folder-open document-open folder-open-recent','00/3f/7e/fe/fc')
+folder_icon('folder-new','18/18/7e/18/18')
+add('user-home folder-home go-home', house,'18/3c/7e/ff/00/3c/24/24/24',4,5)
+add('user-trash edit-delete user-trash-symbolic', 'M6 2H10V3H14V5H13V14H12V15H4V14H3V5H2V3H6Z','ff/00/5a/5a/5a/5a/5a',4,5)
+add('user-trash-full','M2 3H14V5H13V14H12V15H4V14H3V5H2Z','66/db/ff/00/ff/55/aa/55/aa/55/ff',4,2)
+def doc(names, bits):
+    add(names,page,bits,4,6,'M9 2H10V4H12V5H9Z')
+doc('text-x-generic text-plain application-x-zerosize document-new text-x-generic-template','7e/00/7e/00/78/00/7c')
+doc('application-pdf x-office-document application-msword application-vnd.oasis.opendocument.text','7c/42/42/7c/40/40/40')
+doc('text-x-script text-x-python text-x-csrc text-x-c++src text-x-chdr application-x-shellscript application-json text-html application-xml','24/42/81/42/24/00/0f')
+doc('x-office-spreadsheet text-csv application-vnd.oasis.opendocument.spreadsheet','7e/52/7e/52/7e/52/7e')
+doc('image-x-generic image-png image-jpeg image-gif image-svg+xml image-webp image-bmp','06/06/20/72/fe/fe')
+doc('audio-x-generic audio-mpeg audio-ogg audio-flac audio-x-wav','1e/12/12/12/76/66/60')
+doc('video-x-generic video-mp4 video-x-matroska video-webm','40/60/78/7e/78/60/40')
+doc('application-x-archive application-zip application-x-tar application-x-compressed-tar application-gzip application-x-7z-compressed application-x-rar','10/08/10/08/3c/24/3c')
+doc('application-x-executable application-x-desktop application-x-sharedlib','24/18/7e/db/ff/5a/24')
+doc('application-x-font-ttf font-x-generic','18/24/42/7e/42/42')
+add('utilities-terminal org.kde.konsole konsole kitty Alacritty foot xterm org.gnome.Terminal xfce4-terminal',screen,'80/40/20/40/80/00/1f',4,3)
+add('computer user-desktop video-display preferences-desktop-display',screen,'ff/81/81/81/81/ff/00/18',4,3)
+add('utilities-system-monitor org.kde.plasma-systemmonitor',screen,'00/10/12/52/55/b5/08',4,3)
+add('internet-web-browser firefox firefox-esr waterfox google-chrome chromium brave-browser org.mozilla.firefox applications-internet network-workgroup',roundel,'0c0/120/7f8/120/fff/120/7f8/120/0c0',2,4)
+add('accessories-text-editor org.kde.kate kate org.kde.kwrite mousepad',panel,'fe/00/f8/03/e6/0c/18/30/60/e0',4,3)
+add('document-save media-floppy',disk,'7e/46/46/7e/00/00/ff/81/bd/81/ff',4,2)
+add('drive-harddisk drive-harddisk-solidstate drive-removable-media drive-harddisk-system','M3 3H13V5H14V7H15V14H1V7H2V5H3Z','7fe/000/fff/000/007',2,8)
+add('drive-optical media-optical',roundel,'03/06/18/24/24/18/60/c0',4,4)
+add('media-removable drive-removable-media-usb','M5 1H11V5H13V14H12V15H4V14H3V5H5Z','24/24/00/ff/00/18/18/18/18/00/3c',4,2)
+add('preferences-system systemsettings org.kde.systemsettings applications-system configure',panel,'0c0/4c2/7fe/33c/f3f/f3f/33c/7fe/4c2/0c0',2,3)
+add('applications-other start-here view-grid view-list-icons',panel,'ee/ee/ee/00/ee/ee/ee',4,4)
+add('view-list-details view-list-text',panel,'df/00/df/00/df/00/df',4,4)
+add('applications-games steam steam-native','M3 4H13V5H14V7H15V14H12V13H11V12H5V13H4V14H1V7H2V5H3Z','200/704/210/000',3,6)
+add('applications-multimedia multimedia-player vlc mpv',roundel,'40/60/78/7e/78/60/40',5,5)
+add('applications-graphics graphics-painting org.kde.krita',roundel,'18/3c/7e/db/ff/18/3c/7e',4,4)
+add('mail-unread internet-mail thunderbird org.mozilla.Thunderbird','M1 3H15V13H1Z','801/402/204/108/090/060',2,4)
+add('accessories-calculator org.kde.kcalc',panel,'ff/81/ff/00/db/00/db/00/db',4,3)
+add('accessories-clock preferences-system-time',roundel,'10/10/10/10/0e/00/00',4,4)
+add('system-lock-screen changes-prevent kwalletmanager','M5 1H11V2H12V6H14V15H2V6H4V2H5Z','3c/24/24/24/ff/00/18/18/18/00',4,2)
+add('network-wireless network-wireless-signal-excellent',panel,'7e/81/00/3c/42/00/18/18',4,4)
+add('network-wired network-server',panel,'ff/81/81/ff/18/18/ff/42',4,4)
+add('audio-volume-high multimedia-volume-control','M1 6H4V5H5V4H6V3H8V13H6V12H5V11H4V10H1Z','8/4/a/5/5/a/4/8',10,4)
+add('camera-photo accessories-screenshot org.kde.spectacle','M1 5H5V3H11V5H15V14H1Z','3c/42/81/81/42/3c',4,7)
+add('edit-find system-search search','M4 1H10V2H12V4H13V10H12V11H13V12H15V15H12V14H11V13H10V12H4V11H2V9H1V4H2V2H4Z','3c/42/81/81/81/42/3c',3,3)
+for names,bits in [
+ ('go-previous go-back','10/30/70/ff/70/30/10'),('go-next go-forward','08/0c/0e/ff/0e/0c/08'),
+ ('go-up','18/3c/7e/ff/18/18/18'),('go-down','18/18/18/ff/7e/3c/18'),
+ ('view-refresh reload','3e/43/87/80/81/42/3c'),('window-close dialog-close process-stop','81/42/24/18/24/42/81'),
+ ('dialog-ok emblem-default','01/02/04/88/50/20/00'),('list-add zoom-in','18/18/18/ff/18/18/18'),
+ ('list-remove zoom-out','00/00/00/ff/00/00/00'),('application-menu open-menu','ff/00/00/ff/00/00/ff'),
+ ('system-shutdown','18/5a/99/99/81/42/3c'),('system-log-out','f0/90/94/9f/94/90/f0'),
+ ('edit-copy','fc/84/9f/91/f1/11/1f'),('edit-paste','3c/ff/81/bd/81/bd/ff'),
+ ('help-about help-browser','3c/42/04/08/08/00/08'),('dialog-warning','18/18/18/18/00/00/18')]:
+    add(names,roundel,bits,4,5)
+
+for title in ['Green Screen','P1 Phosphor','VT Mint','Red Screen','Blue Screen']:
+    config = (root / 'assets/styles' / title / 'theme.cfg').read_text()
+    ink = re.search(r'(?im)^menu\.frame\.textColor:\s*(#[0-9a-f]{6})',config)[1]
+    dim = '#' + ''.join(f'{int(ink[i:i+2],16)*2//5:02x}' for i in (1,3,5))
+    name = 'NeonBox-' + title.replace(' ','-')
+    base = root / 'assets/app-themes/icons' / name
+    dest = base / 'scalable'
+    dest.mkdir(exist_ok=True,parents=True)
+    (base/'index.theme').write_text(f"""[Icon Theme]
+Name=NeonBox {title}
+Comment=Terminal graphics on a 16 by 16 grid
+Inherits=breeze,Adwaita,hicolor
+Directories=scalable
+Example=utilities-terminal
+
+[scalable]
+Size=32
+Type=Scalable
+MinSize=8
+MaxSize=512
+""")
+    for key,(body,detail,shade) in glyphs.items():
+        (dest/(key+'.svg')).write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges">
+<path d="{body}" stroke="#020503" stroke-width="2"/>
+<path d="{body}" fill="#030505" stroke="{ink}" stroke-width="1" transform="translate(.5 .5) scale(.9375)"/>
+<path fill="{dim}" d="{shade or 'M0 0'}"/>
+<path fill="{ink}" d="{detail or 'M0 0'}"/>
+</svg>
+""")
+print(len(glyphs), 'icon names per theme')

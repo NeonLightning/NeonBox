@@ -341,6 +341,8 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         m->popup(QCursor::pos());
     }
+    QList<Fn> iconPreviews;
+    QComboBox *desktopIcons = combo();
     QComboBox *pointerTheme = combo();
     QSpinBox *pointerSize = spin(12, 128, c["cursorSize"].toInt(24), " px");
     QCheckBox *perStyleApps = new QCheckBox("Remember application themes per NeonBox theme");
@@ -367,6 +369,8 @@ class Settings : public QWidget, public ApplicationFolders {
         for (const auto &k : styles)
             styleChoice(themes, k);
         select(themes, path);
+        for (const auto &preview : iconPreviews)
+            preview();
         showStyle(true);
     }
     void showThemeValue(QSpinBox *box, S label, S value) {
@@ -685,6 +689,7 @@ class Settings : public QWidget, public ApplicationFolders {
         }
         if (!shortcuts.saveDefaults(c) || !shortcuts.commit())
             return;
+        c["desktopIcons"] = val(desktopIcons);
         c["cursorTheme"] = val(pointerTheme);
         c["cursorSize"] = pointerSize->value();
         c["style"] = path;
@@ -1189,6 +1194,51 @@ class Settings : public QWidget, public ApplicationFolders {
         field(0, "GTK theme", gtk);
         field(1, "Qt style", qt);
         field(2, "Qt colors", colors);
+        desktopIcons->addItem("System default", "");
+        desktopIcons->addItem("Follow console style", "@console");
+        L iconRoots = QIcon::themeSearchPaths();
+        iconRoots << home() + "/.icons";
+        for (auto dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+            iconRoots << dir + "/icons";
+        iconRoots.removeDuplicates();
+        L iconNames;
+        for (const auto &dir : iconRoots) {
+            for (const auto &name : QDir(dir).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                if (name == "hicolor" || iconNames.contains(name))
+                    continue;
+                const S index = dir + "/" + name + "/index.theme";
+                if (QFileInfo::exists(index) && readFile(index).contains("Directories="))
+                    iconNames << name;
+            }
+        }
+        iconNames.sort(Qt::CaseInsensitive);
+        for (const auto &name : iconNames)
+            desktopIcons->addItem(name, name);
+        const S savedIcons = c["desktopIcons"].toString();
+        if (desktopIcons->findData(savedIcons) < 0)
+            desktopIcons->addItem(savedIcons + " (missing)", savedIcons);
+        select(desktopIcons, savedIcons);
+        field(4, "Desktop icon theme", desktopIcons);
+        auto *samples = new QHBoxLayout;
+        apps->addLayout(samples, 4, 2, 1, 3);
+        for (auto key : words("folder user-home utilities-terminal text-x-generic user-trash")) {
+            auto *sample = new QLabel;
+            auto preview = [=, this] {
+                S name = val(desktopIcons);
+                if (name == "@console")
+                    name = "NeonBox-" + labelFor(val(themes)).replace(' ', '-');
+                S file = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
+                    "icons/" + name + "/scalable/" + key + ".svg");
+                sample->setVisible(!file.isEmpty());
+                sample->setPixmap(QIcon(file).pixmap(28));
+                sample->setToolTip(file.isEmpty() ? "Current desktop icon" : name);
+            };
+            connect(desktopIcons, &QComboBox::currentIndexChanged, sample, preview);
+            connect(themes, &QComboBox::currentIndexChanged, sample, preview);
+            samples->addWidget(sample);
+            iconPreviews.append(preview);
+            preview();
+        }
         pointerTheme->addItem("Session default", "");
         L roots = qEnvironmentVariable("XCURSOR_PATH").split(':', Qt::SkipEmptyParts);
         if (roots.isEmpty()) {

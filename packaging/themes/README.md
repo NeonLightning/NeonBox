@@ -7,6 +7,8 @@ Unpack one archive and run `sh install.sh` inside its extracted folder as your r
 3. For GTK, choose the matching name beginning with **NeonBox** and ending in **-dark**. Apps that force their own appearance may ignore it.
 4. In Dolphin, choose the matching **NeonBox** scheme under **Settings → Color Scheme**. Reopen the app after changing widget styles.
 
+Each color includes a matching NeonBox desktop icon theme. Choose it in **Desktop icon theme** or select **Follow console style** on builds after 0.1.4.
+
 Every ZIP includes **GothicNoir**. In **Themes → Style and applications**, select it under **Cursor theme** and apply. Black cursors have white outlines. The green and skin-tone pointers retain their original animation. If you already have GothicNoir, move the old folder outside the icons directory before installing the new copy.
 
 Use the all-colors download or an individual color. You only need one copy of each theme. Qt widget style plugins are compiled with NeonBox and are not part of this download.

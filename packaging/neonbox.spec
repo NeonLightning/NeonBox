@@ -24,3 +24,4 @@ tar xzf %{SOURCE0} -C %{buildroot}
 /usr/share/themes/NeonBox*-dark
 /usr/share/color-schemes/NeonBox*.colors
 /usr/share/icons/GothicNoir
+/usr/share/icons/NeonBox-*

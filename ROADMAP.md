@@ -8,6 +8,10 @@ Freeze all displays as soon as the screenshot shortcut is pressed, including ope
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
+## After v0.1.4
+
+The Themes page now previews and selects desktop icon sets. Five terminal icon sets can follow the active console style or use a fixed color.
+
 ## Changes in v0.1.4
 
 Distribution packages and separate console theme ZIPs include GothicNoir cursors with white borders on black shapes.

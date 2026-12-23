@@ -24,6 +24,18 @@ For Dolphin, open **Settings → Color Scheme** and select a KDE scheme such as 
 
 For GTK 3 and 4, select the matching GTK theme in NeonBox Settings. For example, **NeonBoxGreenScreen-dark** pairs with **Green Screen**. Applications with their own styles may ignore this setting.
 
+## Desktop icons
+
+In **Settings → Themes → Style and applications**, choose **Desktop icon theme**. Select **Follow console style** to match Green Screen, P1 Phosphor, VT Mint, Red Screen or Blue Screen. Alternatively choose a fixed NeonBox color or another installed theme. Use **System default** to return to the previous desktop icon preference. Apply the change and reopen applications that cache icons.
+
+![Terminal icons in five colors](../screenshots/terminal-icons.png)
+
+[See the desktop icon selector](../screenshots/desktop-icons-settings.png)
+
+The rows show Green Screen, P1 Phosphor, VT Mint, Red Screen and Blue Screen. Each set covers 191 icon names. Uncovered names fall back to Breeze, Adwaita or hicolor. Programs that supply their own artwork may keep it. Cursor and window button choices are separate.
+
+The selector is available in source builds after 0.1.4. For earlier desktops, extract the icon folders under `~/.local/share/icons/` and use your desktop’s icon settings. Run `scripts/terminal-icons` to regenerate the SVGs from the five console palettes.
+
 ## Shared or per-theme settings
 
 In **Themes → Style and applications**, choose **Cursor theme** and **Size**, then apply. The desktop pointer updates on reload. Applications that draw their own pointer may need restarting or a new session. **Session default** removes the NeonBox override. The cursor choice is independent of the desktop style.

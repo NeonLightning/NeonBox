@@ -168,8 +168,34 @@ void appearance(J c) {
     S gtk = gtkName(c);
     auto prefs = qtPrefs(c);
     auto style = prefs["style"].toString("Fusion");
+    S chosen = c["desktopIcons"].toString();
+    if (chosen == "@console")
+        chosen = "NeonBox-" + styleName(c).replace(' ', '-');
+    if (!chosen.isEmpty()) {
+        L paths = QIcon::themeSearchPaths();
+        paths << home() + "/.icons";
+        for (auto dir : QStandardPaths::standardLocations(QStandardPaths::GenericDataLocation))
+            paths << dir + "/icons";
+        if (chosen.contains('/') || std::none_of(paths.cbegin(), paths.cend(), [&](const S &dir) {
+                return QFileInfo::exists(dir + "/" + chosen + "/index.theme");
+            }))
+            chosen.clear();
+    }
+    QSettings restore(root() + "icon-defaults.ini", QSettings::IniFormat);
     for (S v : words("3 4")) {
         QSettings ini(NeonPaths::config() + "/gtk-" + v + ".0/settings.ini", QSettings::IniFormat);
+        const S key = "Settings/gtk-icon-theme-name";
+        if (!chosen.isEmpty()) {
+            if (!restore.contains(v))
+                restore.setValue(v, ini.value(key, ""));
+            ini.setValue(key, chosen);
+        } else if (restore.contains(v)) {
+            if (restore.value(v).toString().isEmpty())
+                ini.remove(key);
+            else
+                ini.setValue(key, restore.value(v));
+            restore.remove(v);
+        }
         ini.setValue("Settings/gtk-theme-name", gtk);
         ini.setValue("Settings/gtk-application-prefer-dark-theme", false);
     }
@@ -181,6 +207,22 @@ void appearance(J c) {
         g_settings_set_string(s, "gtk-theme", gtk.toUtf8());
         g_settings_set_string(s, "color-scheme",
                               gtk.endsWith("-dark") || gtk == "Dark Girl GTK" ? "prefer-dark" : "default");
+        if (!chosen.isEmpty()) {
+            if (!restore.contains("gnome")) {
+                auto old = g_settings_get_user_value(s, "icon-theme");
+                restore.setValue("gnome", old ? S::fromUtf8(g_variant_get_string(old, nullptr)) : S());
+                if (old)
+                    g_variant_unref(old);
+            }
+            g_settings_set_string(s, "icon-theme", chosen.toUtf8());
+        } else if (restore.contains("gnome")) {
+            auto previous = restore.value("gnome").toString();
+            if (previous.isEmpty())
+                g_settings_reset(s, "icon-theme");
+            else
+                g_settings_set_string(s, "icon-theme", previous.toUtf8());
+            restore.remove("gnome");
+        }
         auto name = g_settings_get_string(s, "icon-theme");
         if (name && *name)
             icons = name;
@@ -209,6 +251,9 @@ void appearance(J c) {
     qt.setValue("Appearance/style", style);
     qt.setValue("Appearance/custom_palette", true);
     qt.setValue("Appearance/color_scheme_path", file);
+    if (!chosen.isEmpty())
+        icons = chosen;
+    QIcon::setThemeName(icons);
     qt.setValue("Appearance/icon_theme", icons);
     qt.sync();
     if (!QCoreApplication::arguments().contains("panel")) {

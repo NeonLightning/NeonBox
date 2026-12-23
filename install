@@ -49,8 +49,8 @@ if [[ -d "$assets/gtk/Dark Girl GTK" && ! -e "$HOME/.themes/Dark Girl GTK" ]]; t
 fi
 if [[ -d "$assets/app-themes" ]];then
     data="${XDG_DATA_HOME:-$HOME/.local/share}"
-    mkdir -p "$data"/{themes,color-schemes}
-    for theme in "$assets/app-themes"/{themes,color-schemes}/NeonBox*;do
+    mkdir -p "$data"/{themes,color-schemes,icons}
+    for theme in "$assets/app-themes"/{themes,color-schemes,icons}/NeonBox*;do
         target="$data/${theme#"$assets/app-themes/"}"
         if [[ ! -e $target && ! -L $target ]];then cp -R "$theme" "$target";fi
     done

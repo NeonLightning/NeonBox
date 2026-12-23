@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=NeonBox Red Screen
+Comment=Terminal graphics on a 16 by 16 grid
+Inherits=breeze,Adwaita,hicolor
+Directories=scalable
+Example=utilities-terminal
+
+[scalable]
+Size=32
+Type=Scalable
+MinSize=8
+MaxSize=512
