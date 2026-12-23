@@ -1,6 +1,6 @@
 # NeonBox
 
-## [59 screenshots](docs/screenshots/README.md) · [Download themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-All-v2.zip) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.4) · [Install](packaging/README.md)
+## [Screenshot gallery](docs/screenshots/README.md) · [Download themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-All-v3.zip) · [Download](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.5) · [Install](packaging/README.md)
 
 NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable per-monitor toolbars, tabbed windows and a theme editor.
 
@@ -26,17 +26,25 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 
 ## Get started
 
-[Download NeonBox 0.1.4 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.4) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+[Download NeonBox 0.1.5 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.5) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
 
-**Steam and X11 apps** use XWayland in all 0.1.4 packages. [Upgrade instructions](packaging/README.md#steam-and-xwayland) explain how to start a fresh session. All packages include the five console themes and GothicNoir cursors.
+**Steam and X11 apps** use XWayland in all 0.1.5 packages. [Upgrade instructions](packaging/README.md#steam-and-xwayland) explain how to start a fresh session.
 
-On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.4/neonbox-0.1.4-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.4/SHA256SUMS) to an empty directory. From that directory run
+On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.5/neonbox-0.1.5-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.5/SHA256SUMS) to an empty directory. From that directory run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.4-1-x86_64.pkg.tar.zst
+sha256sum --check --ignore-missing SHA256SUMS && sudo pacman -U ./neonbox-0.1.5-1-x86_64.pkg.tar.zst
 ```
 
 Log out and choose **NeonBox Wayland** in the session picker. Your existing desktop stays available.
+
+## Included themes
+
+All full packages include **Green Screen, P1 Phosphor, VT Mint, Red Screen and Blue Screen**. Each has a desktop style, window buttons, desktop icons, Qt palette, KDE color scheme and GTK 3 and 4 themes. The packages also include the Neon Wire and Neon Console Qt styles and GothicNoir cursors.
+
+[![Five rows of terminal icons](docs/screenshots/terminal-icons.png)](docs/features/appearance.md#desktop-icons)
+
+In **Settings → Themes → Style and applications**, set **Desktop icon theme** to **Follow console style** or pick one color. Choose **GothicNoir** separately under **Cursor theme**. [View the selector](docs/screenshots/desktop-icons-settings.png) · [Install themes separately](packaging/themes/README.md)
 
 ## Screenshots
 

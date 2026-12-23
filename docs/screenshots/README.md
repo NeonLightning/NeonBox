@@ -1,10 +1,10 @@
 # NeonBox screenshots
 
-**[Download all five themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-All-v2.zip)** · [Theme installation](../../packaging/themes/README.md) · [Install NeonBox](../../packaging/README.md)
+**[Download all five themes](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-All-v3.zip)** · [Theme installation](../../packaging/themes/README.md) · [Install NeonBox](../../packaging/README.md)
 
-[Five desktops](#five-desktops) · [Dolphin and GTK](#dolphin-and-gtk) · [Toolbars](#toolbars) · [Windows](#windows) · [Shortcuts](#shortcuts) · [Desktop and session](#desktop-and-session) · [Theme editors](#theme-editors) · [Icon and palette comparisons](#icon-and-palette-comparisons)
+[Five desktops](#five-desktops) · [Desktop icons](#desktop-icon-themes) · [Dolphin and GTK](#dolphin-and-gtk) · [Toolbars](#toolbars) · [Windows](#windows) · [Shortcuts](#shortcuts) · [Desktop and session](#desktop-and-session) · [Theme editors](#theme-editors) · [Icon and palette comparisons](#icon-and-palette-comparisons)
 
-Open any image at full size. These 59 screenshots show the development build in isolated 1280 × 720 Wayland sessions. HEADLESS-1 is the virtual monitor. The three comparison sheets at the end use the rendered buttons and Qt widgets.
+Open any image at full size. The desktop screenshots come from isolated Wayland sessions. HEADLESS-1 is the virtual monitor. The three comparison sheets at the end use the rendered buttons and Qt widgets.
 
 ## Five desktops
 
@@ -12,11 +12,19 @@ Each row pairs the desktop menu with the settings used for that theme. Choose th
 
 | Theme download | Desktop and menu | Style and applications |
 | --- | --- | --- |
-| [Green Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Green-Screen-v2.zip) | [![Green Screen desktop](desktop.png)](desktop.png) | [![Green Screen in Settings](themes.png)](themes.png) |
-| [P1 Phosphor](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-P1-Phosphor-v2.zip) | [![P1 Phosphor desktop](p1-demo.png)](p1-demo.png) | [![P1 Phosphor in Settings](p1-themes.png)](p1-themes.png) |
-| [VT Mint](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-VT-Mint-v2.zip) | [![VT Mint desktop](mint-demo.png)](mint-demo.png) | [![VT Mint in Settings](mint-themes.png)](mint-themes.png) |
-| [Red Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Red-Screen-v2.zip) | [![Red Screen desktop](red-demo.png)](red-demo.png) | [![Red Screen in Settings](red-themes.png)](red-themes.png) |
-| [Blue Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v2/NeonBox-Blue-Screen-v2.zip) | [![Blue Screen desktop](blue-demo.png)](blue-demo.png) | [![Blue Screen in Settings](blue-themes.png)](blue-themes.png) |
+| [Green Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-Green-Screen-v3.zip) | [![Green Screen desktop](desktop.png)](desktop.png) | [![Green Screen in Settings](themes.png)](themes.png) |
+| [P1 Phosphor](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-P1-Phosphor-v3.zip) | [![P1 Phosphor desktop](p1-demo.png)](p1-demo.png) | [![P1 Phosphor in Settings](p1-themes.png)](p1-themes.png) |
+| [VT Mint](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-VT-Mint-v3.zip) | [![VT Mint desktop](mint-demo.png)](mint-demo.png) | [![VT Mint in Settings](mint-themes.png)](mint-themes.png) |
+| [Red Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-Red-Screen-v3.zip) | [![Red Screen desktop](red-demo.png)](red-demo.png) | [![Red Screen in Settings](red-themes.png)](red-themes.png) |
+| [Blue Screen](https://github.com/NeonLightning/NeonBox/releases/download/console-themes-v3/NeonBox-Blue-Screen-v3.zip) | [![Blue Screen desktop](blue-demo.png)](blue-demo.png) | [![Blue Screen in Settings](blue-themes.png)](blue-themes.png) |
+
+## Desktop icon themes
+
+[![Terminal icon samples in all five colors](terminal-icons.png)](terminal-icons.png)
+
+[![Desktop icon selector with Red Screen](desktop-icons-settings.png)](desktop-icons-settings.png)
+
+[Choose a fixed icon theme or follow the console style](../features/appearance.md#desktop-icons).
 
 ## Dolphin and GTK
 
