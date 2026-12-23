@@ -195,7 +195,7 @@ int autostart(bool login);
 J sessionState(const QByteArray &snapshot);
 bool saveSession(const J &state, bool manual);
 J savedSession(bool manual);
-J restoreSession(bool manual);
+J restoreSession(bool manual, const QByteArray &raw);
 bool regroupSession(const J &, const QByteArray &, bool final);
 QList<L> sessionPrograms();
 

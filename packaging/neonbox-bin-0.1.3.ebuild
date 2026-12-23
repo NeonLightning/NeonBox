@@ -8,6 +8,7 @@ SLOT="0"
 KEYWORDS="~amd64"
 RESTRICT="fetch mirror strip"
 RDEPEND="
+    x11-base/xwayland x11-libs/libxcb x11-libs/xcb-util-wm
     app-shells/bash sys-apps/coreutils sys-apps/util-linux sys-apps/dbus
     x11-misc/xkeyboard-config app-arch/libarchive x11-libs/cairo
     media-libs/libglvnd dev-libs/libffi media-libs/fontconfig media-libs/freetype

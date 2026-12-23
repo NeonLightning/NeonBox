@@ -10,6 +10,12 @@ Build a dedicated Wayland dock for independently configurable widgets and applic
 
 ## After v0.1.3
 
+Session restoration waits for a valid panel inventory and retries delayed subscriptions. A failed login with no mapped applications preserves the previous session list.
+
+Login now runs the enabled KWallet PAM helper before restored applications. The tray keeps the running Wallet Manager accessible even in its passive state. Confirmed virtual output positions follow the matching login profile.
+
+Distribution builds require XWayland for Steam and other X11 clients. Direct source builds keep it optional. XWayland dialog placement honors user position hints and centers login dialogs on one output. The XCB tests cover maximize and restore.
+
 Desktop menus scroll by wheel or keyboard, support type-to-search across folders and allow a full-desktop screenshot while open. Themes includes a cursor theme and size selector.
 
 The bundled GLES renderer can sleep on GPU completion fences when `sync-render` is enabled. The original completion barrier remains the fallback. Use `tests/profile --gpu` for repeatable two-output measurements.

@@ -674,9 +674,8 @@ J savedSession(bool manual) {
     auto doc = QJsonDocument::fromJson(readFile(sessionPath(manual)));
     return doc.isArray() ? J{{"apps", doc.array()}} : doc.object();
 }
-J restoreSession(bool manual) {
-    const auto raw = windowSnapshot();
-    if (raw.isEmpty())
+J restoreSession(bool manual, const QByteArray &raw) {
+    if (!raw.startsWith("D "))
         return {};
     J state = savedSession(manual);
     bool recovered = false;
@@ -714,11 +713,18 @@ J restoreSession(bool manual) {
     QMap<S, int> existing;
     for (QJsonValue w : live["windows"].toArray())
         ++existing[w["app"].toString()];
+    L apps = list(state["apps"]);
+    apps.removeDuplicates();
     for (const Entry &entry : loginEntries()) {
         if (!entry.enabled)
             continue;
-        if (!entry.id.isEmpty())
-            skip << QFileInfo(entry.id).fileName();
+        // Prefer the exact launcher. A shared executable (e.g. a browser,
+        // interpreter or flatpak) can otherwise suppress an unrelated app.
+        S launcher = QFileInfo(entry.id).fileName();
+        if (apps.contains(launcher)) {
+            skip << launcher;
+            continue;
+        }
         if (!entry.command.isEmpty()) {
             L args;
             if (arguments(entry.command, args) && !args.isEmpty())
@@ -734,20 +740,25 @@ J restoreSession(bool manual) {
         for (QJsonValue value : state["windows"].toArray())
             ++counts[value["app"].toString()];
     }
-    L apps = list(state["apps"]);
-    apps.removeDuplicates();
+    qInfo() << "Session restore:" << (manual ? "saved" : "previous") << apps.size() << "applications";
     for (auto id : apps) {
         if (!restorable(id))
             continue;
         auto app = desktop(id);
-        if (!app || g_desktop_app_info_get_is_hidden(app.get()))
+        if (!app || g_desktop_app_info_get_is_hidden(app.get())) {
+            qWarning() << "Session launcher unavailable or hidden:" << id;
             continue;
+        }
         int count = qBound(1, counts.value(id), 64);
         for (int i = qMax(existing.value(id), skip.contains(id) ? 1 : 0); i < count; i++) {
             if (i && g_strv_contains(g_desktop_app_info_list_actions(app.get()), "new-window"))
                 g_desktop_app_info_launch_action(app.get(), "new-window", nullptr);
-            else if (!g_app_info_launch(G_APP_INFO(app.get()), nullptr, nullptr, nullptr))
-                qWarning() << "Cannot reopen" << id;
+            else {
+                GError *error = nullptr;
+                if (!g_app_info_launch(G_APP_INFO(app.get()), nullptr, nullptr, &error))
+                    qWarning() << "Cannot reopen" << id << (error ? error->message : "launch failed");
+                g_clear_error(&error);
+            }
         }
     }
     return apps.isEmpty() ? J{} : state;
@@ -817,6 +828,30 @@ bool regroupSession(const J &state, const QByteArray &snapshot, bool final) {
     }
     return true;
 }
+// Run only the installed, enabled PAM handoff before restored clients. This
+// never opens a wallet or requests credentials. Other providers remain lazy.
+bool prepareLoginWallet() {
+    if (qEnvironmentVariableIsEmpty("PAM_KWALLET5_LOGIN"))
+        return false;
+    for (const auto &entry : loginEntries()) {
+        if (!entry.enabled || QFileInfo(entry.id).fileName() != "pam_kwallet_init.desktop")
+            continue;
+        L args;
+        if (!arguments(entry.command, args) || args.size() != 1 ||
+            QFileInfo(args.first()).fileName() != "pam_kwallet_init" ||
+            !entry.switches.isEmpty() || !entry.folder.isEmpty())
+            continue;
+        QProcess helper;
+        helper.start(args.first(), {});
+        if (helper.waitForFinished(2500) && helper.exitStatus() == QProcess::NormalExit &&
+            helper.exitCode() == 0)
+            return true;
+        qWarning() << "PAM wallet initialization did not finish before login applications";
+        return false;
+    }
+    return false;
+}
+
 int autostart(bool login) {
     if (!login) {
         LoginWindow dlg;
@@ -826,6 +861,9 @@ int autostart(bool login) {
     int failed = 0;
     for (const Entry &entry : loginEntries()) {
         if (!entry.enabled)
+            continue;
+        if (QCoreApplication::arguments().contains("--wallet-ready") &&
+            QFileInfo(entry.id).fileName() == "pam_kwallet_init.desktop")
             continue;
         if (!entry.start()) {
             qWarning() << "Could not start" << entry.name;

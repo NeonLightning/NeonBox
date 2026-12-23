@@ -1,0 +1,71 @@
+#!/bin/bash
+# Two fresh logins, without reading any real application or autostart entry.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+cleanup() {
+    for i in {1..50}; do
+        if ! mountpoint -q "$d/doc" && rm -rf --one-file-system "$d" 2>/dev/null;then return;fi
+        sleep .1
+    done
+    echo "Could not remove $d" >&2
+}
+trap cleanup EXIT
+cp -a build/private "$d/app"
+cd "$d/app"
+unset DISPLAY WAYLAND_DISPLAY LABWC_PID DBUS_SESSION_BUS_ADDRESS QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_CONFIG_DIRS=$d/etc
+export XDG_DATA_HOME=$d/data XDG_STATE_HOME=$d/state XDG_CACHE_HOME=$d/cache
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=2
+export GSETTINGS_BACKEND=memory DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system
+mkdir -p "$d"/{.config/neonbox,.config/autostart,data/applications,state/neonbox}
+cat >"$d/record" <<'SH'
+#!/bin/sh
+test -s "$HOME/wallet" || exit 1
+echo "$1" >> "$HOME/started"
+SH
+chmod +x "$d/record"
+export PAM_KWALLET5_LOGIN=$d/fake
+cat >"$d/pam_kwallet_init" <<'SH'
+#!/bin/sh
+echo ready >>"$HOME/wallet"
+SH
+chmod +x "$d/pam_kwallet_init"
+printf "[Desktop Entry]\nType=Application\nName=Wallet\nExec=%s/pam_kwallet_init\n" "$d" >"$d/.config/autostart/pam_kwallet_init.desktop"
+for id in first second third fourth fifth;do
+    printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s/record %s\n' "$id" "$d" "$id" >"$d/data/applications/$id.desktop"
+done
+cp "$d/data/applications/first.desktop" "$d/.config/autostart/"
+# Withhold the compositor command socket for longer than the old one-shot poll.
+cat >native/start-panel <<'SH'
+#!/bin/bash
+set -eu
+socket=$XDG_RUNTIME_DIR/neonbox-$WAYLAND_DISPLAY.sock
+mv "$socket" "$socket.test"
+(sleep 3; mv "$socket.test" "$socket") &
+exec ./build/neonbox-qt supervise-panel
+SH
+chmod +x native/start-panel
+for mode in saved previous; do
+    printf '{"sessionRestore":"%s"}\n' "$mode" > "$d/.config/neonbox/settings.json"
+    file="$d/state/neonbox/$mode.json"
+    echo '{"apps":["first.desktop","second.desktop","third.desktop","fourth.desktop","fifth.desktop"]}' >"$file"
+    : >"$d/started"
+    : >"$d/wallet"
+    dbus-run-session bash -se -- "$mode" <<'TEST'
+native/session >"$HOME/$1.log" 2>&1 & pid=$!
+trap 'kill "$pid" 2>/dev/null || :;wait || :' EXIT
+for i in {1..120};do
+    [[ $(wc -l <"$HOME/started") -ge 5 ]] && break
+    sleep .1
+done
+if [[ $1 == previous ]]; then
+    # All five probes exit without mapping. Do not replace the saved list with an empty one.
+    sleep 16
+fi
+test "$(cat "$HOME/wallet")" = ready
+diff -u <(printf '%s\n' fifth first fourth second third) <(sort "$HOME/started")
+grep -q 'fifth.desktop' "$HOME/state/neonbox/$1.json"
+echo "$1 restored all five launchers once after delayed compositor readiness"
+TEST
+done

@@ -179,7 +179,11 @@ class Watcher : public QObject, protected QDBusContext {
                         QIcon::fromTheme("application-x-executable",
                                          QIcon::fromTheme("application-x-executable-symbolic",
                                                           qApp->style()->standardIcon(QStyle::SP_FileIcon)));
-                if (props["Status"] == "Passive")
+                // KWalletManager advertises Passive even when its tray menu
+                // is the user's only way to open the running manager.
+                const bool wallet = props["Id"].toString() == "Wallet Manager" ||
+                                    name == "wallet-closed" || name == "wallet-open";
+                if (props["Status"] == "Passive" && !wallet)
                     entry.icon = {};
                 if (entry.title == "NeonBox test item" && !entry.icon.isNull() &&
                     qEnvironmentVariable("WLR_BACKENDS") == "headless")

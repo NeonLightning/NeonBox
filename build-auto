@@ -20,6 +20,14 @@ for module in libinput libudev gbm egl glesv2 xkbcommon gio-unix-2.0 \
               libxml-2.0 cairo pangocairo libpng;do
     pkg-config --exists "$module" || errors+=("$module")
 done
+if [[ $xwayland == enabled ]];then
+    command -v Xwayland >/dev/null || errors+=(Xwayland)
+    for module in xcb xcb-composite xcb-ewmh xcb-icccm xcb-render xcb-res xcb-xfixes;do
+        pkg-config --exists "$module" || errors+=("$module")
+    done
+    # Some distributions split the metadata into a separate development package.
+    if ! pkg-config --exists xwayland;then needs+=("xwayland.pc");fi
+fi
 audio='libpipewire-0.3 >= 0.3.62'
 if [[ $sharing == OFF ]];then
     audio='libpipewire-0.3 >= 0.3.48'

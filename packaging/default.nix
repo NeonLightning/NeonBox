@@ -10,7 +10,7 @@ stdenv.mkDerivation {
     stdenv.cc.cc.lib libarchive cairo dbus libglvnd libffi fontconfig freetype
     libgbm gdk-pixbuf glib libkrb5 libinput lcms2 networkmanager pam pango
     libpng polkit libpulseaudio librsvg seatd systemd libx11 libxkbcommon
-    libxml2_13 zlib zstd
+    libxcb xcbutilwm libxml2_13 zlib zstd
   ];
   dontConfigure = true;
   dontBuild = true;
@@ -23,6 +23,7 @@ stdenv.mkDerivation {
     substituteInPlace "$out"/share/{wayland-sessions,applications}/*.desktop \
       --replace-fail /usr/bin/ "$out/bin/"
     wrapProgram "$out/bin/startneonbox" \
+      --set WLR_XWAYLAND "${xwayland}/bin/Xwayland" \
       --set XKB_CONFIG_ROOT "${xkeyboard_config}/share/X11/xkb" \
       --prefix PATH : "${lib.makeBinPath [ bash coreutils util-linux dbus gnugrep gnused gawk procps ]}"
     addAutoPatchelfSearchPath "$out/opt/neonbox/lib"

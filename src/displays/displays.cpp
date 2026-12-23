@@ -371,8 +371,8 @@ Outputs matchingLayout(J profile, Outputs current) {
     return !activeCount(current) || overlaps(current) ? Outputs{} : current;
 }
 // Login profiles take precedence over the reconnect cache. Keep the confirmed
-// primary on the matching profile without replacing its modes or positions.
-J withLoginPrimary(J profiles, const Outputs &confirmed) {
+// primary and explicitly moved virtual output without changing physical modes.
+J withLoginOverrides(J profiles, const Outputs &confirmed, const S &movedVirtual = {}) {
     for (auto key : profiles.keys()) {
         auto profile = profiles.value(key).toObject();
         if (!profile["login"].toBool())
@@ -383,10 +383,12 @@ J withLoginPrimary(J profiles, const Outputs &confirmed) {
         bool valid = true;
         for (int i = 0; i < layout.size(); ++i) {
             layout[i].primary = confirmed[i].primary;
+            if (layout[i].name == movedVirtual && confirmed[i].enabled && layout[i].enabled)
+                layout[i].box.moveTopLeft(confirmed[i].box.topLeft());
             if (layout[i].primary && (!layout[i].enabled || !layout[i].mirror.isEmpty()))
                 valid = false;
         }
-        if (valid)
+        if (valid && !overlaps(layout))
             profiles[key] = displayProfile(layout, true);
     }
     return profiles;
@@ -708,6 +710,16 @@ void monitorChecks() {
     different.adaptive = false;
     if (matchingLayout(mixed, {tv, different}) != Outputs{tv, original})
         qFatal("Mixed display timing or scale lost on reconnect");
+    auto tablet = tv;
+    tablet.name = "Virtual-Tablet";
+    tablet.monitor = {};
+    tablet.primary = false;
+    tablet.box.moveLeft(1280);
+    auto startup = displayProfile({tv, tablet}, true);
+    tablet.box.moveTopLeft({0, 720});
+    auto moved = withLoginOverrides({{"login", startup}}, {tv, tablet}, tablet.name);
+    if (matchingLayout(moved["login"].toObject(), {tv, tablet}) != Outputs{tv, tablet})
+        qFatal("Virtual output position lost at login");
     QByteArray sample(256, 0);
     sample.replace(0, 8, QByteArray::fromHex("00ffffffffffff00"));
     sample[126] = 1;
@@ -733,7 +745,7 @@ void monitorChecks() {
         qFatal("Swapped display identities or mirror source lost");
     auto changed = swapped;
     changed[0].primary = false;
-    auto updated = withLoginPrimary(J{{"login", layout}}, changed);
+    auto updated = withLoginOverrides(J{{"login", layout}}, changed);
     if (matchingLayout(updated["login"].toObject(), changed) != changed)
         qFatal("Login profile restored an obsolete primary display");
     tv.name = "DP-6";
@@ -993,6 +1005,13 @@ int displayLayout() {
                 return {};
             };
             const bool changedPrimary = primaryName(saved) != primaryName(canvas->items);
+            const S virtualName = S::fromUtf8(readFile(root() + "virtual-output")).trimmed();
+            S movedVirtual;
+            for (const auto &before : saved)
+                for (const auto &after : canvas->items)
+                    if (before.name == virtualName && after.name == virtualName &&
+                        before.box.topLeft() != after.box.topLeft())
+                        movedVirtual = virtualName;
             changeLayout(saved, canvas->items);
             // An output swap can put a normal modal dialog on an unseen
             // monitor. Each connector gets the same independent confirmation.
@@ -1050,8 +1069,8 @@ int displayLayout() {
                 restoreLayout(saved);
             if (load() && keep) {
                 rememberLayout(saved, true);
-                if (changedPrimary) {
-                    auto next = withLoginPrimary(profiles, saved);
+                if (changedPrimary || !movedVirtual.isEmpty()) {
+                    auto next = withLoginOverrides(profiles, saved, movedVirtual);
                     if (next != profiles && store(next))
                         canvas->changed();
                 }

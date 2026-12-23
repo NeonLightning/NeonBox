@@ -2,13 +2,13 @@
 %global _build_id_links none
 Name: neonbox
 Version: 0.1.3
-Release: 1
+Release: 4
 Summary: NeonBox Wayland desktop and recovery session
 License: GPL-3.0-or-later AND GPL-2.0-only
 ExclusiveArch: x86_64
 Source0: neonbox.tar.gz
 AutoReqProv: no
-Requires: /bin/bash, /usr/bin/dbus-run-session, coreutils, util-linux, xkeyboard-config
+Requires: /usr/bin/Xwayland, /bin/bash, /usr/bin/dbus-run-session, coreutils, util-linux, xkeyboard-config
 Requires: %{needed}
 %description
 Adds selectable NeonBox sessions to the installed display manager.

@@ -4,6 +4,14 @@
 
 **[View screenshots](../docs/screenshots/README.md)** · [Release downloads](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3)
 
+## Steam and XWayland
+
+The original v0.1.3 downloads below are Wayland-only. The updated [package builders](BUILD.md) require an XWayland-enabled compositor and pull in the distribution’s XWayland server. Local Arch, DEB and RPM builds with this change use revision 4. The Wayland session and login entries stay the same.
+
+After upgrading, save your work, log out and sign in again. In a terminal launched from NeonBox, check `echo "$DISPLAY"` and `command -v Xwayland`. NeonBox assigns the display and can start XWayland on demand. Do not hardcode `:0`. A blank display in a fresh session can mean you installed the original package. Installing the server alone cannot enable a compositor compiled without XWayland. Steam and GPU drivers are separate installs.
+
+## Published packages
+
 Download **one** package or bundle from the table and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/SHA256SUMS) into a new, empty directory. Open a terminal there. The [release page](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) also has the [source bundle](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/neonbox-0.1.3-sources.tar.gz). GitHub’s automatic source archives contain the repository alone.
 
 | System | Download |

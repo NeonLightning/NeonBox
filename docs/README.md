@@ -4,6 +4,8 @@ Right-click the desktop and open **NeonBox**. Use **Settings** for the desktop l
 
 [Screenshot gallery](screenshots/README.md) · [Desktop overview](desktop.md) · [Build and install](building.md) · [Fluxbox syntax](fluxbox.md) · [Test setup](../tests/README.md) · [Packages and login sessions](../packaging/README.md)
 
+[Steam and XWayland setup](../packaging/README.md#steam-and-xwayland)
+
 ## Desktop and applications
 - [Toolbars and auto-hide](features/toolbars.md) — Build a different bar for each display.
 - [Quicklinks and commands](features/quicklinks.md) — Pin an app or maintain a shared custom command.

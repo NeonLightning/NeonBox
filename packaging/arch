@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+"$(dirname "$0")/require-xwayland" "$1" || exit 1
 out=$(realpath "${2:?output directory required}")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

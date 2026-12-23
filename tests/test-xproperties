@@ -6,10 +6,11 @@ cd "$(dirname "$self")/../build/private"
 if [[ ${1:-} != --isolated ]];then exec dbus-run-session "$self" --isolated;fi
 pkg-config --exists xcb || exit 77
 tmp=$(mktemp -d)
-export HOME=$tmp XDG_RUNTIME_DIR=$tmp WLR_BACKENDS=headless WLR_RENDERER=pixman
+export HOME=$tmp XDG_RUNTIME_DIR=$tmp WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman
 export QT_QPA_PLATFORM=wayland GSETTINGS_BACKEND=memory
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CONFIG_HOME XDG_DATA_HOME LABWC_PID
 mkdir -p "$tmp/.config/neonbox"
+echo '{"placement":"automatic"}' >"$tmp/.config/neonbox/settings.json"
 cat > "$tmp/.config/neonbox/apps" <<'RULE'
 [app] (@WM_CLASS=NBProbe) (@NEON_TEST=1234)
 [Layer] {10}
@@ -65,3 +66,72 @@ done
 build/neonbox-qt remote list |grep PropertyProbe
 build/neonbox-qt remote inspect |grep '^G [0-9]* [0-9]* 10 '
 echo 'Matched WM_CLASS through XWayland'
+# A login window requesting the combined desktop origin must be centered on
+# one output. Check the actual X geometry, not only the saved restore box.
+cc -x c - -lxcb -o "$tmp/dialog" <<'C'
+#include <xcb/xcb.h>
+#include <unistd.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+static xcb_atom_t atom(xcb_connection_t *c, const char *s) {
+    xcb_intern_atom_reply_t *r = xcb_intern_atom_reply(c, xcb_intern_atom(c,0,strlen(s),s),NULL);
+    if (!r) exit(1);
+    xcb_atom_t a = r->atom;
+    free(r);
+    return a;
+}
+int main(void) {
+    xcb_connection_t *c = xcb_connect(NULL,NULL);
+    if (xcb_connection_has_error(c)) return 1;
+    xcb_screen_t *screen = xcb_setup_roots_iterator(xcb_get_setup(c)).data;
+    xcb_window_t w = xcb_generate_id(c);
+    int large = getenv("TEST_MAX") != NULL;
+    xcb_create_window(c,0,w,screen->root,0,0,large ? 1280 : 400,large ? 720 : 280,0,XCB_WINDOW_CLASS_INPUT_OUTPUT,
+        screen->root_visual,XCB_CW_BACK_PIXEL,&screen->white_pixel);
+    const char cls[] = "steam\0Steam", title[] = "Sign in to Steam";
+    xcb_change_property(c,0,w,XCB_ATOM_WM_CLASS,XCB_ATOM_STRING,8,sizeof cls,cls);
+    xcb_change_property(c,0,w,XCB_ATOM_WM_NAME,XCB_ATOM_STRING,8,sizeof title-1,title);
+    uint32_t hints[18] = {4}; /* PPosition */
+    xcb_change_property(c,0,w,XCB_ATOM_WM_NORMAL_HINTS,XCB_ATOM_WM_SIZE_HINTS,32,18,hints);
+    xcb_client_message_event_t ev = {.response_type=XCB_CLIENT_MESSAGE, .format=32,
+        .window=w, .type=atom(c,"_NET_WM_STATE")};
+    ev.data.data32[1] = atom(c,"_NET_WM_STATE_MAXIMIZED_HORZ");
+    ev.data.data32[2] = atom(c,"_NET_WM_STATE_MAXIMIZED_VERT");
+    if (large)
+        xcb_change_property(c,0,w,ev.type,XCB_ATOM_ATOM,32,2,&ev.data.data32[1]);
+    xcb_map_window(c,w);
+    int x=0,y=0;
+    for (int step=0;step<5;step++) {
+        if (step) {
+            ev.data.data32[0] = (step + large) % 2;
+            xcb_send_event(c,0,screen->root,XCB_EVENT_MASK_SUBSTRUCTURE_REDIRECT |
+                XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY,(const char *)&ev);
+        }
+        xcb_flush(c);
+        usleep(400000);
+        xcb_get_geometry_reply_t *g = xcb_get_geometry_reply(c,xcb_get_geometry(c,w),NULL);
+        if (!g) return 2;
+        printf("X geometry %d,%d %dx%d\n",g->x,g->y,g->width,g->height);
+        if (large) {
+            if (!step && g->width<1250) return 6;
+            if (step && (g->width>=1250 || g->height>=690)) return 7;
+            free(g);
+            if (step) break;
+            continue;
+        }
+        if (!step) {
+            x=g->x; y=g->y;
+            if (abs(x%1280-440)>3 || abs(y-220)>32) return 3;
+        }
+        if (step%2) {
+            if (g->width<1250 || g->height<620 || g->height>720 || g->x/1280!=x/1280) return 4;
+        } else if (x!=g->x || y!=g->y || g->width!=400 || g->height!=280) return 5;
+        free(g);
+    }
+    xcb_disconnect(c);
+}
+C
+"$tmp/dialog"
+TEST_MAX=1 "$tmp/dialog"
+echo 'Centered XWayland login window and two maximize/restore cycles passed'

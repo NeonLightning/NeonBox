@@ -29,3 +29,4 @@ sed -i -e 's/wlr_renderer_autocreate(server->backend)/neonbox_renderer(server->b
 grep -q 'include "renderer.inc"' src/server.c
 patch -p1 < "$patch_dir/menu-scroll.patch"
 cp "$patch_dir/scroll.inc" "$patch_dir/search.inc" src/menu/
+patch -p1 < "$patch_dir/xwayland-placement.patch"

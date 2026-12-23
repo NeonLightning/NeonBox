@@ -20,6 +20,8 @@ Choose **Apply changes** to test the arrangement. Confirm on any screen within 1
 
 A named profile with **Restore at login** takes priority at sign-in. NeonBox checks connector names, reported make, model and serial when available, supported modes and logical sizes before applying a matching profile. Disconnected screens and unintentional overlaps skip the profile. Older profiles restore positions only at their original logical sizes. Save them again to include the other settings.
 
+Confirming a move of the configured virtual output updates its position in the matching login profile. Other saved layouts keep their own positions.
+
 ## Implementation and verification
 
 Source files include [src/displays/displays.cpp](../../src/displays/displays.cpp), [src/displays/output.inc](../../src/displays/output.inc), [src/displays/apply-output.inc](../../src/displays/apply-output.inc).

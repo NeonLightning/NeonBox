@@ -8,6 +8,8 @@ Run tests from the repository root. Each graphical suite starts a disposable des
 
 Run `./tests/test-menu-input` with Pillow, wayland-scanner, wayland-client and xkbcommon development files to exercise a 91-entry menu, search, pointer input and full-desktop screenshots on two headless outputs.
 
+Run `tests/test-reopen` against a private build to delay the compositor command socket at login. The test checks previous and saved sessions, a duplicate Autostart entry and preservation of the previous list when no windows map.
+
 ## Unified runner
 
 ```sh
@@ -81,7 +83,7 @@ The upstream compositor license is in [compositor/LICENSE](../compositor/LICENSE
 
 Run `./tests/test-handover` with PyQt6 and the virtual pointer setup to check two compositor replacements. The test verifies the socket inode, fresh compositor PIDs and a surviving text editor that receives clicks and updates its unsaved buffer after each reconnect.
 
-Run `./tests/test-xproperties` separately after `NEONBOX_XWAYLAND=1 ./build-private`. It needs XWayland and XCB development files. A temporary XCB client tests string and numeric properties on the isolated X server.
+Run `./tests/test-xproperties` separately after `NEONBOX_XWAYLAND=1 ./build-private`. It needs XWayland and XCB development files. Temporary XCB clients test string and numeric properties, a Steam-style login dialog on two outputs, repeated maximize and restore requests and first launch maximized. They use the isolated X server.
 
 Run `./tests/test-compatibility` with the same virtual pointer setup, grim and PyQt6 to check titlebar, grip and handle pixels, diagonal resizing, focus exclusions, filtering, resource writes, keyboard commands, shell restart and stationary mouse focus.
 

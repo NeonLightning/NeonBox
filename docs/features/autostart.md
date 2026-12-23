@@ -14,6 +14,8 @@ For a simple test, choose **Add command**, enter `neonbox-clock` as the executab
 
 With KDE Wallet installed, applications can ask D-Bus to activate it. You can leave KWallet Manager out of Autostart. Login integration can unlock a wallet before an application asks for it. An unlocked wallet may allow access without a prompt.
 
+When PAM supplies its KWallet login socket and the standard pam_kwallet_init entry is enabled, NeonBox runs that helper before restoring apps. It waits up to 2.5 seconds for the helper to finish. The wallet may still require interaction.
+
 The private NeonBox portal selects KWallet for sandboxed apps when it is the only Secret backend and there is no explicit Secret preference. For a system broker, put `org.freedesktop.impl.portal.Secret=kwallet` under `[preferred]` in `~/.config/xdg-desktop-portal/neonbox-portals.conf` if needed. Preserve other entries. Log out and back in to reload portal preferences.
 
 Chrome can choose a different password store outside Plasma. For a profile previously used with KWallet 6, fully exit Chrome and launch it with [`--password-store=kwallet6`](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/linux/password_storage.md). Arch launchers that read `~/.config/chrome-flags.conf` also accept the flag on its own line. A different backend may have a different set of saved logins. NeonBox leaves browser profiles and flags alone.

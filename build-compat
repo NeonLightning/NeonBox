@@ -74,4 +74,20 @@ Version: 0
 EOF
 fi
 export NEONBOX_COMPAT_SDK="$sdk"
+# Ubuntu 22.04 ships Xwayland without the pkg-config metadata wlroots uses.
+# Keep the probe private to this SDK and only advertise supported options.
+rm -f "$sdk/lib/pkgconfig/xwayland.pc"
+if [[ ${NEONBOX_XWAYLAND:-0} == 1 ]] && ! pkg-config --exists xwayland; then
+    server=$(command -v Xwayland) || { echo "Install Xwayland before building" >&2;exit 1; }
+    version=$("$server" -version 2>&1 | awk '/Xwayland Version/{print $6}')
+    [[ $version == [0-9]* ]] || { echo "Cannot identify Xwayland version" >&2;exit 1; }
+    help=$("$server" -help 2>&1 || :)
+    mkdir -p "$sdk/lib/pkgconfig"
+    {
+        echo "xwayland=$server"
+        if [[ $help == *-listenfd* ]];then echo "have_listenfd=true";fi
+        if [[ $help == *'-terminate [delay]'* ]];then echo "have_terminate_delay=true";fi
+        printf 'Name: Xwayland\nDescription: Local X server for Wayland\nVersion: %s\n' "$version"
+    } > "$sdk/lib/pkgconfig/xwayland.pc"
+fi
 exec ./build-private

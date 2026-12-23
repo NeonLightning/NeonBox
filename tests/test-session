@@ -1,6 +1,8 @@
 #!/bin/bash
 # Three private logins with the same HOME. No commands from a real user's session.
 set -eu
+# This test checks surface counts from stderr, even when Qt detects journald.
+export QT_FORCE_STDERR_LOGGING=1
 self=$(realpath "$0")
 cd "$(dirname "$self")/.."
 source tests/helpers/source-env

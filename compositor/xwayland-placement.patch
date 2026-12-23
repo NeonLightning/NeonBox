@@ -1,0 +1,55 @@
+--- a/src/xwayland.c
++++ b/src/xwayland.c
+@@ -3,0 +4 @@
++#include <strings.h>
+@@ -437 +438,5 @@
+-	view_toggle_maximize(view, VIEW_AXIS_BOTH);
++	/* wlroots has already updated the requested EWMH state. Repeated
++     * requests must not toggle a window that is already maximized. */
++    struct wlr_xwayland_surface *surface = xwayland_surface_from_view(view);
++    view_maximize(view, surface->maximized_horz && surface->maximized_vert
++        ? VIEW_AXIS_BOTH : VIEW_AXIS_NONE, true);
+@@ -627,2 +632,9 @@
+-	if (!view_is_floating(view)
+-			&& (view->natural_geometry.width < min_width
++	if (!output_is_usable(view->output)) {
++        return;
++    }
++    struct wlr_box usable = output_usable_area_in_layout_coords(view->output);
++    bool fills_output = view->maximized == VIEW_AXIS_BOTH &&
++        view->natural_geometry.width >= usable.width &&
++        view->natural_geometry.height >= usable.height;
++    if (!view_is_floating(view)
++            && (fills_output || view->natural_geometry.width < min_width
+@@ -638 +650,19 @@
+-	/* Don't center views with position explicitly specified */
++	/* A program's PPosition may be the middle of the entire X screen,
++     * spanning outputs. Keep explicit user positions, and center dialogs
++     * on their parent or the preferred output. */
++    struct wlr_xwayland_surface *xs = xwayland_surface;
++    bool user_position = xs->size_hints &&
++        (xs->size_hints->flags & XCB_ICCCM_SIZE_HINT_US_POSITION);
++    bool steam = xs->class && !strcasecmp(xs->class, "steam");
++    bool login = steam && xs->title &&
++        (!strcasecmp(xs->title, "Sign in to Steam") ||
++         !strcasecmp(xs->title, "Steam Login") ||
++         !strcasecmp(xs->title, "Steam - Sign In") ||
++         !strcasecmp(xs->title, "Steam Guard"));
++    bool dialog = !user_position && (login ||
++        xwayland_surface_contains_window_type(xs, NET_WM_WINDOW_TYPE_SPLASH) ||
++        xwayland_surface_contains_window_type(xs, NET_WM_WINDOW_TYPE_DIALOG));
++    struct view *parent = xs->parent && !xs->parent->override_redirect ? xs->parent->data : NULL;
++    if (dialog && parent && parent->mapped && output_is_usable(parent->output)) {
++        view_set_output(view, parent->output);
++    }
+@@ -644 +674 @@
+-	if (!has_position) {
++	if (!has_position || dialog) {
+@@ -648,2 +678,5 @@
+-			view_place_by_policy(view,
+-				/* allow_cursor */ true, rc.placement_policy);
++			if (dialog) {
++                view_center(view, parent && parent->mapped ? &parent->current : NULL);
++            } else {
++                view_place_by_policy(view, true, rc.placement_policy);
++            }

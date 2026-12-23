@@ -33,7 +33,7 @@ Run `./build-private` in a writable checkout with no spaces in the path. The scr
 
 ### Wayland login and optional X11 applications
 
-Both builds disable XWayland by default. The private build also disables the wlroots X11 backend. Distribution libraries such as Qt and system wlroots may still link X11 libraries. The desktop runs without an X server.
+The raw source builds disable XWayland by default. For Steam or distribution packages, export `NEONBOX_XWAYLAND=1` before running the build and test commands. The [package guide](../packaging/BUILD.md) lists dependencies by distribution. Ubuntu 22.04 lacks xwayland.pc, so the compatibility build queries the installed server for its version and supported flags. The private build also disables the wlroots X11 backend. Distribution libraries such as Qt and system wlroots may still link X11 libraries. A Wayland-only build runs without an X server. With XWayland enabled, native clients continue to use Wayland and X11 clients receive a session-specific `DISPLAY`.
 
 To run X11 applications, install XWayland and XCB development files (on Debian 13 include `xwayland libxcb-composite0-dev libxcb-ewmh-dev libxcb-icccm4-dev libxcb-res0-dev libxcb-xfixes0-dev libxcb-render0-dev`). Use `NEONBOX_XWAYLAND=1 ./build-private` and `NEONBOX_XWAYLAND=1 ./tests/test-private`, or `NEONBOX_XWAYLAND=1 ./install` with an XWayland-capable system wlroots. Rebuild without the variable to return to Wayland only.
 

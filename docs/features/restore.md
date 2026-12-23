@@ -10,6 +10,12 @@
 
 Use **Reopen previous applications** for a changing list or **Start empty** to disable restoration. [Autostart](autostart.md) is independent. Save documents in their applications before logging out. Reopening a program cannot recover arbitrary unsaved edits.
 
+## If no windows reopen
+
+NeonBox waits for the compositor’s first complete window list before launching applications. An app already open or scheduled by Autostart counts toward its saved window count. If no restorable windows appear, NeonBox keeps the previous list for the next login.
+
+Check the app list in Settings → Session. **Reopen saved applications** uses the snapshot made with **Save open apps…**. **Reopen previous applications** follows the current windows. Apply your choice before logging out. If your session logs go to the journal, check `journalctl --user -b` for `Session restore:`, `Session launcher unavailable` or `Cannot reopen`.
+
 ## After an interrupted login
 
 A compositor crash ends the Wayland session. Sign in again. With previous-session restore enabled, NeonBox can recover a nonempty window list even when the compositor sent an empty list during shutdown. It writes a checkpoint before consuming the recovery file so a second interruption during application startup can retry it. A saved manual session takes precedence when selected. Normal logout clears crash markers. See [Diagnostics](diagnostics.md) if sign-in keeps failing.

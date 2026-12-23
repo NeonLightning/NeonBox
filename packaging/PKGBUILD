@@ -1,10 +1,10 @@
 pkgname=neonbox
 pkgver=0.1.3
-pkgrel=1
+pkgrel=4
 pkgdesc="NeonBox Wayland desktop with an independent recovery session"
 arch=(x86_64)
 license=(GPL-3.0-or-later GPL-2.0-only)
-depends=(bash coreutils util-linux dbus xkeyboard-config qt6-base qt6-svg layer-shell-qt
+depends=(xorg-xwayland libxcb xcb-util-wm xcb-util-errors bash coreutils util-linux dbus xkeyboard-config qt6-base qt6-svg layer-shell-qt
          seatd libinput libdrm mesa libglvnd libxkbcommon wayland libarchive
          libpng libxml2 cairo pango librsvg pixman glib2 lcms2 gdk-pixbuf2
          libnm libpulse libpipewire systemd-libs polkit pam)

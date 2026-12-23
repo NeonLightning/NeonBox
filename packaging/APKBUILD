@@ -1,12 +1,14 @@
 # Run from a directory containing root/ produced by stage on Alpine.
 pkgname=neonbox
 pkgver=0.1.3
-pkgrel=0
+pkgrel=1
 pkgdesc="NeonBox Wayland desktop and recovery session"
 url="https://github.com/NeonLightning/NeonBox"
 arch="x86_64"
 license="GPL-3.0-or-later AND GPL-2.0-only"
-depends="bash coreutils util-linux dbus xkeyboard-config qt6-qtwayland qt6-qtsvg layer-shell-qt"
+depends="xwayland bash coreutils util-linux dbus xkeyboard-config qt6-qtwayland qt6-qtsvg layer-shell-qt"
+# Keep private runtime libraries out of the system provider namespace.
+sonameprefix="neonbox:"
 options="!check !strip !fhs"
 package() {
     mkdir -p "$pkgdir"

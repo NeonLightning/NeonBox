@@ -1191,7 +1191,28 @@ class Shell : public QObject {
     }
     bool rememberSession = false, sessionInitialized = false;
     J lastSession, restoring;
-    QTimer restoreDeadline;
+    QTimer restoreDeadline, inventoryRetry;
+    S loginRestore;
+    bool protectPrevious = false;
+    void beginRestore(const QByteArray &inventory) {
+        inventoryRetry.stop();
+        if (loginRestore.isEmpty())
+            return;
+        const bool manual = std::exchange(loginRestore, S()) == "saved";
+        restoring = restoreSession(manual, inventory);
+        if (restoring.isEmpty())
+            return;
+        protectPrevious = !manual;
+        restoreDeadline.setSingleShot(true);
+        connect(&restoreDeadline, &QTimer::timeout, this, [this] {
+            auto raw = windowSnapshot();
+            if (raw.startsWith("D "))
+                regroupSession(restoring, raw, true);
+            restoring = {};
+            sendCmd("subscribe", 0, 0, fd);
+        });
+        restoreDeadline.start(15000);
+    }
     void rebuild() {
         auto previousBars = std::exchange(bars, {});
         auto oldGaps = std::exchange(reservations, {});
@@ -1374,21 +1395,15 @@ class Shell : public QObject {
         watchDisplays(this);
         if (qApp->arguments().contains("--login") && !qEnvironmentVariableIsSet("NEONBOX_REPLACED")) {
             auto mode = cfg()["sessionRestore"].toString();
-            if (mode == "previous" || mode == "saved") {
-                restoring = restoreSession(mode == "saved");
-                if (!restoring.isEmpty()) {
-                    restoreDeadline.setSingleShot(true);
-                    connect(&restoreDeadline, &QTimer::timeout, this, [this] {
-                        auto raw = windowSnapshot();
-                        if (!raw.isEmpty())
-                            regroupSession(restoring, raw, true);
-                        restoring = {};
-                        sendCmd("subscribe", 0, 0, fd);
-                    });
-                    restoreDeadline.start(15000);
-                }
-            }
+            if (mode == "previous" || mode == "saved")
+                loginRestore = mode;
         }
+        // The compositor can still be bringing up outputs. Only consume a
+        // session after receiving a complete inventory on the panel socket.
+        connect(&inventoryRetry, &QTimer::timeout, this, [this] {
+            sendCmd("subscribe", 0, 0, fd);
+            inventoryRetry.setInterval(qMin(5000, inventoryRetry.interval() * 2));
+        });
         sessionWrite.setSingleShot(true);
         connect(&sessionWrite, &QTimer::timeout, this, [this] { saveSession(lastSession, false); });
         fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
@@ -1410,16 +1425,23 @@ class Shell : public QObject {
             }
             if (len > 0) {
                 b.resize(len);
+                if (b.startsWith("D "))
+                    beginRestore(b);
                 if (!restoring.isEmpty() && b.startsWith("D ") && regroupSession(restoring, b, false)) {
                     restoreDeadline.stop();
                     restoring = {};
                 }
                 if (rememberSession && restoring.isEmpty() && b.startsWith("D ")) {
                     auto apps = sessionState(b);
-                    if (apps != lastSession || !sessionInitialized) {
+                    // An empty first login inventory is not an intentional
+                    // close. Preserve the restore target if every app failed.
+                    if (!apps["apps"].toArray().isEmpty())
+                        protectPrevious = false;
+                    if (!protectPrevious && (apps != lastSession || !sessionInitialized)) {
                         lastSession = apps;
                         sessionInitialized = true;
-                        sessionWrite.start(400);
+                        if (!sessionWrite.isActive())
+                            sessionWrite.start(400);
                     }
                 }
                 auto state = QSharedPointer<TaskState>::create(b);
@@ -1469,6 +1491,7 @@ class Shell : public QObject {
         clockTimer.setSingleShot(true);
         clockTimer.setTimerType(Qt::PreciseTimer);
         connect(&clockTimer, &QTimer::timeout, this, [this] { updateClocks(); });
+        inventoryRetry.start(500);
         sync();
     }
 };

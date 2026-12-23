@@ -8,7 +8,7 @@ NeonBox is a standalone Wayland desktop with Fluxbox-style menus, configurable p
 
 ### Desktop context menu
 
-Right-click the desktop to browse applications and open the NeonBox tools.
+Right-click the desktop to browse applications and open the NeonBox tools. In the current source, type to search across folders or scroll long menus with the wheel or keyboard.
 
 ![Cascading desktop menu with the NeonBox submenu open beside toolbar settings](docs/screenshots/desktop.png)
 
@@ -27,6 +27,8 @@ NeonBox uses the native C compositor built from labwc 0.8.3 with NeonBox patches
 ## Get started
 
 [Download NeonBox 0.1.3 for Linux x86-64](https://github.com/NeonLightning/NeonBox/releases/tag/v0.1.3) and follow the [installation guide for your distribution](packaging/README.md). The package adds **NeonBox Wayland** and **NeonBox Recovery** to your existing session picker.
+
+**Steam and X11 apps** need a NeonBox build with XWayland support. The original v0.1.3 downloads are Wayland-only. [Current package recipes](packaging/BUILD.md) enable XWayland for Steam and other X clients. Sign out and back in after upgrading so the compositor can provide `DISPLAY`. See [XWayland troubleshooting](packaging/README.md#steam-and-xwayland).
 
 On **Arch Linux or CachyOS**, download the [pacman package](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/neonbox-0.1.3-1-x86_64.pkg.tar.zst) and [SHA256SUMS](https://github.com/NeonLightning/NeonBox/releases/download/v0.1.3/SHA256SUMS) to an empty directory. From that directory run
 
@@ -59,6 +61,7 @@ To [build a package](packaging/BUILD.md) or run a local build, install the [buil
 Run these commands from the checkout root. The private build writes to `build/private/` and leaves login manager registration to the installer.
 
 ```sh
+export NEONBOX_XWAYLAND=1  # Omit for a Wayland-only local build
 ./build-auto --check
 ./build-auto
 ./tests/run quick

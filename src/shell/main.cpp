@@ -1276,9 +1276,16 @@ int main(int argc, char **argv) {
             QFile::remove(root() + "display-live.json");
             restoreDisplays(true);
         }
+        extern bool prepareLoginWallet();
+        const bool login = args.contains("--login") && !qEnvironmentVariableIsSet("NEONBOX_REPLACED");
+        const bool walletReady = login && prepareLoginWallet();
         panel();
-        if (args.contains("--login") && !qEnvironmentVariableIsSet("NEONBOX_REPLACED"))
-            run(exe(), {"autostart", "--login"});
+        if (login) {
+            L startup{"autostart", "--login"};
+            if (walletReady)
+                startup << "--wallet-ready";
+            run(exe(), startup);
+        }
     } else if (mode == "settings")
         settings(args);
     else if (mode == "test") {
