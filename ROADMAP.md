@@ -4,6 +4,10 @@
 
 Build a dedicated Wayland dock for independently configurable widgets and application modules. Support adding, removing and reordering modules, changing their settings, choosing an output and edge, and controlling size and stacking. Keep it separate from ordinary toolbars. The former toolbar preset has been removed.
 
+## After v0.1.3
+
+The bundled GLES renderer can sleep on GPU completion fences when `sync-render` is enabled. The original completion barrier remains the fallback. Use `tests/profile --gpu` for repeatable two-output measurements.
+
 ## Changes in v0.1.3
 
 Alt+Tab accepts clicks on thumbnails and rows and appears on every usable monitor.

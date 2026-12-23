@@ -1,13 +1,55 @@
+--- a/include/render/egl.h
++++ b/include/render/egl.h
+@@ -31,0 +32,3 @@
++		PFNEGLCREATESYNCKHRPROC create_fence;
++		PFNEGLDESTROYSYNCKHRPROC destroy_fence;
++		PFNEGLDUPNATIVEFENCEFDANDROIDPROC export_fence;
+--- a/render/egl.c
++++ b/render/egl.c
+@@ -277,0 +278,6 @@
++	if (check_egl_ext(display_exts_str, "EGL_ANDROID_native_fence_sync")) {
++		egl->procs.create_fence = (PFNEGLCREATESYNCKHRPROC)eglGetProcAddress("eglCreateSyncKHR");
++		egl->procs.destroy_fence = (PFNEGLDESTROYSYNCKHRPROC)eglGetProcAddress("eglDestroySyncKHR");
++		egl->procs.export_fence = (PFNEGLDUPNATIVEFENCEFDANDROIDPROC)eglGetProcAddress("eglDupNativeFenceFDANDROID");
++	}
++
 --- a/render/gles2/pass.c
 +++ b/render/gles2/pass.c
-@@ -39 +39,9 @@
+@@ -0,0 +1,2 @@
++#include <poll.h>
++#include <unistd.h>
+@@ -19,0 +22,23 @@
++/* Mixed-GPU scanout requires completed writes. Sleep on the GPU's sync
++ * file instead of spinning in glFinish. Never return an unfinished pass. */
++static bool wait_native_fence(struct wlr_egl *egl) {
++	if (!egl->procs.create_fence || !egl->procs.destroy_fence || !egl->procs.export_fence) {
++		return false;
++	}
++	EGLSyncKHR fence = egl->procs.create_fence(egl->display, EGL_SYNC_NATIVE_FENCE_ANDROID, NULL);
++	if (fence == EGL_NO_SYNC_KHR) {
++		return false;
++	}
++	glFlush();
++	int fd = egl->procs.export_fence(egl->display, fence);
++	egl->procs.destroy_fence(egl->display, fence);
++	if (fd < 0) {
++		return false;
++	}
++	struct pollfd pfd = { .fd = fd, .events = POLLIN };
++	/* On timeout, interruption or a driver error use the original barrier. */
++	int ready = poll(&pfd, 1, 100);
++	close(fd);
++	return ready == 1 && pfd.revents == POLLIN;
++}
++
+@@ -39 +64,9 @@
 -	glFlush();
-+	/* Opt-in for mixed GPU systems where the other driver samples a
-+	 * shared buffer before rendering or the scanout copy has completed. */
 +	static int sync = -1;
-+	if (sync < 0)
++	if (sync < 0) {
 +		sync = getenv("NEONBOX_SYNC_RENDER") != NULL;
-+	if (sync)
-+		glFinish();
-+	else
++	}
++	if (!sync) {
 +		glFlush();
++	} else if (!wait_native_fence(renderer->egl)) {
++		glFinish();
++	}

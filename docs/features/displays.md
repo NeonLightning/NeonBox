@@ -32,4 +32,4 @@ For a separate desktop area, put a single connector name such as `Virtual-Tablet
 
 ## Mixed GPU frame synchronization
 
-On the bundled build, if parts of windows flicker on an output driven by a second GPU, create the empty file `~/.config/neonbox/sync-render` and sign in again. This asks both GLES renderers to finish each render pass before returning the buffer. It can lower frame rates and increase latency. Remove the file and sign in again to restore asynchronous rendering. The option has no effect on software rendering.
+On the bundled build, if parts of windows flicker on an output driven by a second GPU, create the empty file `~/.config/neonbox/sync-render` and sign in again. This asks both GLES renderers to finish each render pass before returning the buffer. Where the driver supports native fences, NeonBox sleeps until the GPU signals completion. If the fence is unavailable or the wait fails, it uses the original `glFinish` barrier. Synchronous rendering can lower frame rates and increase latency. Remove the file and sign in again to restore asynchronous rendering. The option has no effect on software rendering.

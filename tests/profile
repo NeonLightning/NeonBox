@@ -23,6 +23,17 @@ trap cleanup EXIT
 unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID XDG_SESSION_ID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
 export HOME=$d XDG_RUNTIME_DIR=$d XDG_CONFIG_HOME=$d/.config XDG_DATA_HOME=$d/.local/share XDG_STATE_HOME=$d/.local/state XDG_CACHE_HOME=$d/.cache
 export WLR_BACKENDS=headless WLR_HEADLESS_OUTPUTS=2 WLR_RENDERER=pixman DBUS_SYSTEM_BUS_ADDRESS=unix:path=$d/no-system GSETTINGS_BACKEND=memory
+if [[ ${1:-} == --gpu ]]; then
+    device=$(realpath "${2:?provide a DRM render node}")
+    [[ $device =~ ^/dev/dri/renderD[0-9]+$ && -c $device && -w $device ]] || {
+        echo "Expected an accessible DRM render node" >&2
+        exit 1
+    }
+    export WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE=$device
+    mkdir -p "$XDG_CONFIG_HOME/neonbox"
+    touch "$XDG_CONFIG_HOME/neonbox/sync-render"
+    shift 2
+fi
 started=$(date +%s%N)
 setsid native/session >"$d/log" 2>&1 & server=$!
 for i in {1..600};do test -s "$d/.config/neonbox/panel.pid" && break;sleep .02;done

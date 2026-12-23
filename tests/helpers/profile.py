@@ -61,6 +61,62 @@ def measure(count):
                                   "inspect_median_ms": round(statistics.median(latencies), 2)})
 
 
+def gpu_measurement():
+    from PyQt6.QtCore import QTimer, Qt
+    from PyQt6.QtGui import QPainter, QColor
+
+    device = os.environ["WLR_RENDER_DRM_DEVICE"]
+    proc = Path(f"/proc/{server}")
+    if (not any(str(fd.resolve()) == device for fd in (proc / "fd").iterdir())
+            or b"NEONBOX_SYNC_RENDER=1" not in (proc / "environ").read_bytes().split(b"\0")):
+        raise RuntimeError("Requested render node or synchronous rendering unavailable")
+
+    class Animation(QWidget):
+        frames = 0
+
+        def paintEvent(self, event):
+            painter = QPainter(self)
+            painter.fillRect(self.rect(), QColor(16, 30, 26))
+            for i in range(10):
+                painter.fillRect((i * 90 + self.frames * 5) % 950, 20, 60, 500,
+                                 QColor(28, 128 + i * 10, 90))
+            self.frames += 1
+
+    windows = []
+    timer = QTimer()
+    timer.setTimerType(Qt.TimerType.PreciseTimer)
+    for screen in app.screens():
+        window = Animation()
+        window.resize(1024, 580)
+        window.setScreen(screen)
+        window.setWindowTitle(screen.name())
+        window.show()
+        timer.timeout.connect(window.update)
+        windows.append(window)
+    timer.start(17)
+    QTest.qWait(350)
+    for number in ("1", "2"):
+        subprocess.run(["build/neonbox-qt", "remote", "output", "HEADLESS-" + number, number],
+                       check=True, timeout=4, stdout=subprocess.DEVNULL)
+    QTest.qWait(1150)
+    if len(windows) != 2 or len({w.screen().name() for w in windows}) != 2:
+        raise RuntimeError("Expected one animation per output")
+    counts = [w.frames for w in windows]
+    before = {key: stats(pid)[0] for key, pid in processes.items()}
+    start = time.monotonic()
+    QTimer.singleShot(args.seconds * 1000, Qt.TimerType.PreciseTimer, app.quit)
+    app.exec()
+    elapsed = time.monotonic() - start
+    rates = [round((w.frames - n) / elapsed, 2) for w, n in zip(windows, counts)]
+    if min(rates) <= 0:
+        raise RuntimeError("Animation stalled")
+    return sample(before, start, {"device": device, "client_paints_per_second": rates})
+
+
+if os.environ["WLR_RENDERER"] == "gles2":
+    print(json.dumps(gpu_measurement(), indent=2))
+    raise SystemExit
+
 results = [measure(0)]
 if args.batches:
     import churn

@@ -21,6 +21,8 @@ With no arguments the runner starts **quick** on an existing build. This covers 
 
 ## Profiling
 
+Use `./tests/profile --gpu /dev/dri/renderD128 --seconds 6` to measure synchronized GLES rendering on an accessible render node. This mode animates one Qt window on each of two headless outputs. Compare compositor CPU across alternating builds at similar client paint rates. Physical scanout, tearing and input latency need separate testing.
+
 Run `./tests/profile --windows 64 --seconds 6` after a private build with Python, PyQt6, pgrep and setsid. The tool runs a disposable two-output Pixman session. It checks the requested window count before each measurement. It emits JSON for idle, loaded and post-close states. CPU is a percentage of one core over the selected interval. RSS is resident memory per process and includes shared pages. Inspect latency includes starting the command-line client. Compare repeated runs on the same system. `panel_start_ms` measures time to the panel PID file with a 20 ms sampling interval. It excludes login-manager time and does not measure first paint. `fds` counts open file descriptors.
 
 - `tests/profile --windows 64 --seconds 4 --cycles 100` changes titles and hides and shows one window every cycle. The two 85 ms pauses give the compositor and panel time to process separate events. The JSON includes CPU and memory during changes and after settling.
