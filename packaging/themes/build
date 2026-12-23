@@ -15,6 +15,12 @@ for title, selected in [("All", names)] + [(n, [n]) for n in names]:
     with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
         for file in ("LICENSE", "packaging/themes/README.md", "packaging/themes/install.sh"):
             archive.write(root / file, folder + "/" + Path(file).name)
+        # Store aliases as files for ZIP extractors without symlink support.
+        cursors = root / "assets/cursors/GothicNoir"
+        archive.write(cursors / "index.theme", folder + "/icons/GothicNoir/index.theme")
+        for item in sorted((cursors / "cursors").iterdir()):
+            if not item.name.endswith(".bak"):
+                archive.write(item, folder + "/icons/GothicNoir/cursors/" + item.name)
         for name in selected:
             key = "NeonBox" + name.replace(" ", "")
             for src in [root / "assets/styles" / name, root / "assets/palettes" / (name + ".conf"),
