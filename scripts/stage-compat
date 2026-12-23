@@ -36,6 +36,8 @@ cp "$sdk/Qt/plugins/platforms"/libq{wayland-generic,wayland-egl,offscreen}.so "$
 cp -a "$sdk/Qt/plugins"/{imageformats,iconengines,wayland-decoration-client} "$out/plugins/"
 cp "$sdk/Qt/plugins/wayland-shell-integration/libxdg-shell.so" "$out/plugins/wayland-shell-integration/"
 cp "$sdk/Qt/plugins/wayland-graphics-integration-client/libqt-plugin-wayland-egl.so" "$out/plugins/wayland-graphics-integration-client/"
+# The style module is two directories below the bundled Qt runtime.
+patchelf --set-rpath '$ORIGIN/../../lib' "$out/plugins/styles/libneonbox-styles.so"
 # Meson discards build-time search paths on install. Resolve direct dependencies
 # relative to each consumer, including programs launched outside native/session.
 for tool in "$out"/{bin,lock,libexec}/*; do

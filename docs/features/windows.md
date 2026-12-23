@@ -10,7 +10,7 @@ In **Settings → Windows**, choose **ClickToFocus** to keep typing in the curre
 
 ## Switch windows
 
-Choose **Window switcher** and select **Window thumbnails**, **Text list** or **No overlay**. For a local list enable **Only windows on the focused monitor** and clear **Include other workspaces**. Decide whether to skip minimized windows. Temporary raising and outlining help identify the selection.
+Choose **Window switcher** and select **Window thumbnails**, **Text list** or **No overlay**. The thumbnails and text list appear on every usable display. Hold Alt and click a thumbnail or row on any display to focus that window immediately. Releasing Alt after a click keeps the choice. The monitor filter controls the windows in the list, not the location of the overlay. For a local list enable **Only windows on the focused monitor** and clear **Include other workspaces**. Decide whether to skip minimized windows. Temporary raising and outlining help identify the selection.
 
 Hold Alt and tap Tab. Shift reverses direction. Release Alt to accept or press Esc to cancel. If a window still never appears, check [FocusHidden](rules.md).
 

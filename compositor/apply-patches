@@ -15,6 +15,7 @@ patch -p1 < "$patch_dir/virtual-output.patch"
 patch -p1 < "$patch_dir/title-input.patch"
 patch -p1 < "$patch_dir/snap-output.patch"
 patch -p1 < "$patch_dir/tiles.patch"
+patch -p1 < "$patch_dir/switcher.patch"
 cp "$patch_dir/tiles.inc" src/
 sed -i "3i#include <fcntl.h>" src/server.c
 cp "$patch_dir/borderless.inc" src/

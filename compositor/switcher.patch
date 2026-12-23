@@ -1,0 +1,159 @@
+diff -urN a/include/osd.h b/include/osd.h
+--- a/include/osd.h	2025-02-21 14:23:11.000000000 -0600
++++ b/include/osd.h	2026-12-22 18:16:13.273041860 -0600
+@@ -47,6 +47,8 @@
+ /* Updates onscreen display 'alt-tab' buffer */
+ void osd_update(struct server *server);
+ 
++void osd_select_at(struct server *server, double x, double y);
++
+ /* Closes the OSD */
+ void osd_finish(struct server *server);
+ 
+diff -urN a/src/input/cursor.c b/src/input/cursor.c
+--- a/src/input/cursor.c	2026-12-22 18:13:45.000000000 -0600
++++ b/src/input/cursor.c	2026-12-22 18:16:13.277041968 -0600
+@@ -22,6 +22,7 @@
+ #include "input/tablet-tool.h"
+ #include "input/touch.h"
+ #include "labwc.h"
++#include "osd.h"
+ #include "layers.h"
+ #include "menu/menu.h"
+ #include "regions.h"
+@@ -1101,10 +1102,19 @@
+ 
+ static uint32_t press_msec;
+ 
++/* Consume the paired release even after selection closed the switcher. */
++static bool switcher_click;
++
+ bool
+ cursor_process_button_press(struct seat *seat, uint32_t button, uint32_t time_msec)
+ {
+ 	struct server *server = seat->server;
++    if (button == BTN_LEFT && server->input_mode == LAB_INPUT_STATE_WINDOW_SWITCHER) {
++        switcher_click = true;
++        lab_set_add(&seat->bound_buttons, button);
++        osd_select_at(server, seat->cursor->x, seat->cursor->y);
++        return false;
++    }
+ 	struct cursor_context ctx = get_cursor_context(server);
+ 
+ 	/* Used on next button release to check if it can close menu or select menu item */
+@@ -1191,6 +1201,10 @@
+ 		uint32_t time_msec)
+ {
+ 	struct server *server = seat->server;
++    if (button == BTN_LEFT && switcher_click) {
++        switcher_click = false;
++        return false;
++    }
+ 	struct cursor_context ctx = get_cursor_context(server);
+     if (nb_menu_release(server, ctx.type == LAB_SSD_MENU ? ctx.node : NULL, button)) {
+         seat_reset_pressed(seat);
+diff -urN a/src/osd.c b/src/osd.c
+--- a/src/osd.c	2026-12-22 18:13:45.000000000 -0600
++++ b/src/osd.c	2026-12-22 18:16:13.273041860 -0600
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ #include "config.h"
+ #include <assert.h>
++#include <stdlib.h>
+ #include <cairo.h>
+ #include <drm_fourcc.h>
+ #include <pango/pangocairo.h>
+@@ -21,6 +22,60 @@
+ #include "window-rules.h"
+ #include "workspaces.h"
+ 
++/* Attach hit regions to the drawn page. A hot-unplug or a redraw destroys
++ * the backing node and its regions together, including partial last pages. */
++struct switch_target {
++    struct wl_list link;
++    struct wl_listener destroy;
++    struct wlr_scene_node *node;
++    struct view *view;
++    struct wlr_box rect;
++};
++static struct wl_list switch_targets = { &switch_targets, &switch_targets };
++
++static void
++target_destroy(struct wl_listener *listener, void *data)
++{
++    struct switch_target *t = wl_container_of(listener, t, destroy);
++    wl_list_remove(&t->destroy.link);
++    wl_list_remove(&t->link);
++    free(t);
++}
++
++static void
++add_target(struct wlr_scene_node *node, struct view *view, int x, int y, int w, int h)
++{
++    struct switch_target *t = calloc(1, sizeof(*t));
++    if (!t)
++        return;
++    t->node = node;
++    t->view = view;
++    t->rect = (struct wlr_box){ x, y, w, h };
++    t->destroy.notify = target_destroy;
++    wl_signal_add(&node->events.destroy, &t->destroy);
++    wl_list_insert(&switch_targets, &t->link);
++}
++
++void
++osd_select_at(struct server *server, double x, double y)
++{
++    struct switch_target *t;
++    wl_list_for_each(t, &switch_targets, link) {
++        int lx, ly;
++        if (!wlr_scene_node_coords(t->node, &lx, &ly)
++                || !wlr_box_contains_point(&t->rect, x - lx, y - ly))
++            continue;
++        struct view *view;
++        wl_list_for_each(view, &server->views, link) {
++            if (view == t->view) {
++                osd_finish(server);
++                desktop_focus_view(view, true);
++                return;
++            }
++        }
++    }
++}
++
+ static void
+ destroy_osd_nodes(struct output *output)
+ {
+@@ -419,6 +474,7 @@
+     for (int i = 0; i < visible; ++i) {
+         struct view *v = items[first + i];
+         int x = 6 + i % columns * cw, y = 6 + i / columns * ch;
++        add_target(&bg->node, v, x, y, cw, ch);
+         bool active = first + i == selected;
+         set_cairo_color(cr, s->theme->osd_label_text_color);
+         const char *title = view_get_string_prop(v, "title");
+@@ -500,6 +556,14 @@
+ 	int ly = output->usable_area.y + output->usable_area.height / 2
+ 		- h / 2 + output_box.y;
+ 	wlr_scene_node_set_position(&scene_buffer->node, lx, ly);
++    const int inset = theme->osd_border_width + theme->osd_window_switcher_padding;
++    const int row = theme->osd_window_switcher_item_height;
++    int y = inset + (show_workspace ? row : 0);
++    struct view **item;
++    wl_array_for_each(item, views) {
++        add_target(&scene_buffer->node, *item, inset, y, w - 2 * inset, row);
++        y += row;
++    }
+ 	wlr_scene_node_set_enabled(&output->osd_tree->node, true);
+ 
+ 	/* Update cursor, in case it is within the area covered by OSD */
+@@ -524,9 +588,6 @@
+ 		wl_list_for_each(output, &server->outputs, link) {
+ 			destroy_osd_nodes(output);
+ 			if (output_is_usable(output)) {
+-                struct view *focus = server->active_view ? server->active_view : server->osd_state.cycle_view;
+-                if (nb_switch_size && focus->output && output_is_usable(focus->output) && output != focus->output)
+-                    continue;
+                 if (nb_switch_size && display_cards(output, &views))
+                     continue;
+ 				display_osd(output, &views);

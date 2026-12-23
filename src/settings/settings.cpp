@@ -1051,8 +1051,8 @@ class Settings : public QWidget, public ApplicationFolders {
         switchFlag("switchRaise", "Temporarily raise the selected window");
         switchFlag("switchOutline", "Outline the selected window");
         switchPage->addStretch();
-        auto helpSwitch = new QLabel("Hold Alt and press Tab to cycle. Shift reverses the order. Release Alt "
-                                     "to focus or press Esc to cancel.");
+        auto helpSwitch = new QLabel("Hold Alt and press Tab to cycle. Shift reverses the order. Click a window on "
+                                     "any screen or release Alt to select it. Esc cancels.");
         helpSwitch->setWordWrap(true);
         switchPage->addWidget(helpSwitch);
         auto gapPage = page(windowTabs, "Edge gaps");

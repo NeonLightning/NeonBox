@@ -6,6 +6,8 @@ Build a dedicated Wayland dock for independently configurable widgets and applic
 
 ## Changes in v0.1.3
 
+Alt+Tab accepts clicks on thumbnails and rows and appears on every usable monitor.
+
 Green Screen is the default. Packages contain only the five console themes.
 
 Local Arch revision 7 adds five matching KDE color schemes and GTK 3 and 4 themes. The gallery covers all five desktops, Dolphin and Settings. Separate theme ZIPs include the artwork and a user installer.

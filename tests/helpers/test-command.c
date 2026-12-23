@@ -44,6 +44,20 @@ int main(int argc, char **argv) {
     xkb_keymap_unref(map);
     xkb_context_unref(ctx);
     usleep(350000);
+    if (argc == 2 && !strcmp(argv[1], "--switch")) {
+        zwp_virtual_keyboard_v1_modifiers(kbd, 1u << 3, 0, 0, 0);
+        zwp_virtual_keyboard_v1_key(kbd, 1, KEY_TAB, WL_KEYBOARD_KEY_STATE_PRESSED);
+        zwp_virtual_keyboard_v1_key(kbd, 2, KEY_TAB, WL_KEYBOARD_KEY_STATE_RELEASED);
+        if (wl_display_roundtrip(d) < 0) return 8;
+        puts("ready");
+        fflush(stdout);
+        if (getchar() == EOF) return 9;
+        zwp_virtual_keyboard_v1_modifiers(kbd, 0, 0, 0, 0);
+        wl_display_roundtrip(d);
+        zwp_virtual_keyboard_v1_destroy(kbd);
+        wl_display_disconnect(d);
+        return 0;
+    }
     const int command[] = {KEY_S, KEY_E, KEY_T, KEY_L, KEY_A, KEY_Y, KEY_E, KEY_R,
                            KEY_SPACE, KEY_T, KEY_O, KEY_P, KEY_ENTER};
     const int menu[] = {KEY_F2, KEY_DOWN, KEY_ENTER, KEY_KPENTER, KEY_ENTER};

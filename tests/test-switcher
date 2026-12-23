@@ -1,0 +1,63 @@
+#!/bin/bash
+# Exercise pointer selection with the Alt modifier still down on two virtual outputs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+d=$(mktemp -d)
+cleanup(){
+    for i in {1..50};do
+        if ! mountpoint -q "$d/cards/doc" && ! mountpoint -q "$d/list/doc";then
+            rm -rf --one-file-system "$d" 2>/dev/null && return 0
+        fi
+        sleep .1
+    done
+    echo "Document portal still mounted. Keeping $d" >&2
+}
+trap cleanup EXIT
+proto=build/private-work/src/wlroots/protocol
+for part in keyboard pointer; do
+    xml=$proto/virtual-keyboard-unstable-v1.xml
+    if [[ $part == pointer ]]; then xml=$proto/wlr-virtual-pointer-unstable-v1.xml; fi
+    wayland-scanner client-header "$xml" "$d/$part.h"
+    wayland-scanner private-code "$xml" "$d/$part.c"
+done
+cc -I"$d" tests/helpers/test-command.c "$d/keyboard.c" -lwayland-client -lxkbcommon -o "$d/key"
+cc -I"$d" tests/helpers/test-drag.c "$d/pointer.c" -lwayland-client -o "$d/click"
+unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS LABWC_PID QT_PLUGIN_PATH QT_QPA_PLATFORMTHEME
+export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=2 GSETTINGS_BACKEND=memory
+cd build/private
+for mode in cards list; do
+    mkdir "$d/$mode"
+    export HOME="$d/$mode" XDG_RUNTIME_DIR="$d/$mode" XDG_CONFIG_HOME="$d/$mode/.config"
+    export XDG_DATA_HOME="$HOME/data" XDG_STATE_HOME="$HOME/state" XDG_CACHE_HOME="$HOME/cache"
+    export XDG_CONFIG_DIRS="$HOME/etc" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$HOME/no-system"
+    mkdir -p "$XDG_CONFIG_HOME/neonbox"
+    printf '{"switchMode":"%s","switchWidth":248}\n' "$mode" > "$XDG_CONFIG_HOME/neonbox/settings.json"
+    echo '[{"screen":0,"height":24,"width":100,"unit":"%","edge":"bottom"},{"screen":1,"height":24,"width":100,"unit":"%","edge":"bottom"}]' > "$XDG_CONFIG_HOME/neonbox/panels.json"
+    dbus-run-session -- bash -se -- "$d" "$mode" <<'TEST'
+native/session >"$HOME/log" 2>&1 & server=$!
+trap 'kill "$server" $clients 2>/dev/null || :;wait || :' EXIT
+export WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland LABWC_PID=$server
+qt=./build/neonbox-qt
+for i in {1..80};do [[ -f $XDG_CONFIG_HOME/neonbox/panel.pid ]] && break;sleep .15;done
+sleep .6
+for cmd in settings control menus; do
+    "$qt" "$cmd" >>"$HOME/ui" 2>&1 & clients="$! $clients"
+    sleep .65
+done
+"$qt" remote list
+coproc KEYS { "$1/key" --switch; }
+read -r -t 5 ready <&"${KEYS[0]}"
+sleep .4
+for id in 1 2;do "$qt" capture HEADLESS-$id "$HOME/$id.png";done
+x=888 y=350
+if [[ $2 == list ]];then x=1920 y=384;fi
+"$1/click" 1 "$x" "$y" "$x" "$y"
+sleep .2
+"$qt" remote list | grep -E '^[0-9]+ [*] .*NeonBox Settings$'
+echo release >&"${KEYS[1]}"
+sleep .3
+"$qt" remote list | grep -E '^[0-9]+ [*] .*NeonBox Settings$'
+echo "Click before Alt release and retained focus passed for $2"
+if [[ -n $SWITCH_SHOTS ]];then cp "$HOME/1.png" "$SWITCH_SHOTS/$2-1.png"; cp "$HOME/2.png" "$SWITCH_SHOTS/$2-2.png";fi
+TEST
+done
