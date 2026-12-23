@@ -6,6 +6,8 @@ Build a dedicated Wayland dock for independently configurable widgets and applic
 
 ## After v0.1.2
 
+Local Arch revision 5 includes P1 Phosphor and VT Mint desktop styles plus editable titlebar controls and submenu arrows for all five console colors.
+
 Local Arch revision 4 adds matching Red Screen and Blue Screen desktop styles and Qt palettes.
 
 Local Arch revision 3 adds the Green Screen desktop style, Neon Console and Neon Wire Qt styles, and three green palettes. The tray follows an existing StatusNotifierWatcher across panel restarts.

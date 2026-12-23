@@ -4,6 +4,14 @@
 
 Right-click the desktop and open **NeonBox → Styles** to switch installed desktop styles. Refresh the menu after manually adding or removing styles. The active style has a check mark.
 
+## Console icons
+
+Green Screen, P1 Phosphor, VT Mint, Red Screen and Blue Screen include editable SVG window controls and a submenu arrow. The terminal glyph is the fallback for the application icon. The other columns show menu, stick, unstick, shade, unshade, tile left, tile right, minimize, maximize, restore and close. Each window control has focused, inactive and both hover states.
+
+![Window buttons and submenu arrows in all five colors](../screenshots/console-icons.png)
+
+Run `scripts/console-icons` from a checkout to regenerate the five bundled icon sets after changing their colors. This overwrites the generated SVGs and the section under `! Console icons` in those five source themes.
+
 ## Make a personal variant
 
 Open **Theme Maker**, load an installed style and give the variant a new name. Start with the toolbar and menu color. Compare focused and inactive window titles, then check the title height against the font. Select a button icon to inspect its larger preview before replacing it. Test with both a short and a long window title.

@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Rebuild the editable console-style SVGs from each shipped theme's own inks."""
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1] / "assets/styles"
+# A 22-unit grid matches the 24-pixel title bar, with one pixel of padding per side.
+glyphs = {
+    "menuicon": "M4 5H18V17H4Z M7 8L10 11L7 14 M12 14H15",
+    "menu": "M5 6H17 M5 11H14 M5 16H17",
+    "stick": "M8 5H14V9L17 12V13H5V12L8 9Z M11 13V18",
+    "stuck": "M8 5H14V9L17 12V13H5V12L8 9Z M11 13V18 M9 8H13 M8 11H14 M6 18H16",
+    "shade": "M5 5H17 M6 15L11 10L16 15",
+    "unshade": "M5 5H17 M6 10L11 15L16 10",
+    "lhalf": "M4 5H18V17H4Z M6 6V16 M8 6V16 M10 6V16",
+    "rhalf": "M4 5H18V17H4Z M12 6V16 M14 6V16 M16 6V16",
+    "iconify": "M5 16H17",
+    "maximize": "M5 5H17V17H5Z M6 8H16",
+    "maximize.toggled": "M5 9H13V17H5Z M9 7V5H17V13H15",
+    "close": "M5 5L17 17 M17 5L5 17",
+}
+
+
+def render(path, data, ink, fill, marker=False):
+    bg = '<rect x="1" y="1" width="20" height="20" fill="%s"/>' % fill if fill else ""
+    outline = '<path d="%s" stroke="#000000" stroke-width="6"/>' % data if marker else ""
+    path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22">'
+        + bg + '<g fill="none" stroke-linejoin="miter">' + outline
+        + f'<path d="{data}" stroke="{ink}" stroke-width="2"/></g></svg>\n'
+    )
+
+
+for name in ("Green Screen", "Red Screen", "Blue Screen", "P1 Phosphor", "VT Mint"):
+    folder = root / name
+    cfg = folder / "theme.cfg"
+    body = cfg.read_text().split("! Console icons")[0].rstrip()
+    values = dict(line.split(": ", 1) for line in body.splitlines() if ": " in line)
+    pix = folder / "pixmaps"
+    pix.mkdir(exist_ok=True)
+    refs = ["! Console icons"]
+    for key, data in glyphs.items():
+        for suffix, ink, fill in [
+            ("", values["window.button.focus.picColor"], None),
+            (".unfocus", values["window.button.unfocus.picColor"], None),
+            (".hover", "#000000", values["menu.hilite.color"]),
+            (".unfocus.hover", "#000000", values["menu.frame.textColor"]),
+        ]:
+            filename = key + suffix + ".svg"
+            render(pix / filename, data, ink, fill)
+            refs.append(f"window.{key}{suffix}.pixmap: {filename}")
+    render(pix / "submenu.svg", "M7 4L14 11L7 18", values["menu.frame.textColor"], None, True)
+    refs.append("menu.submenu.pixmap: submenu.svg")
+    cfg.write_text(body + "\n" + "\n".join(refs) + "\n")

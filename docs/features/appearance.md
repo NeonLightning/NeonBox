@@ -12,7 +12,7 @@ In **Themes → Style and applications**, choose **Green Screen** as the desktop
 
 ![Neon Console and Neon Wire rendered with all three palettes](../screenshots/console.png)
 
-**Red Screen** and **Blue Screen** each have a matching desktop style and Qt palette. Select both fields to match window frames and applications.
+**Green Screen**, **P1 Phosphor**, **VT Mint**, **Red Screen** and **Blue Screen** each have a matching desktop style and Qt palette. Select both fields to match window frames and applications.
 
 ![The three Screen themes with both Qt styles](../screenshots/console-rgb.png)
 

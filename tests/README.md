@@ -102,3 +102,8 @@ FREEDOOM_WAD=/usr/share/games/doom/freedoom2.wad ./tests/game freedoom
 - Each run saves logs and per-screen PNGs in its own build/game-* directory. The test waits for a rendered scene and checks compositor state, window size, toolbar visibility on both outputs, moving the window, switching away and back, and restoring the original size. A blank startup frame cannot pass on geometry alone.
 
 These runs exercise native Wayland presentation with audio disabled. Physical scanout, frame pacing, adaptive sync, prolonged play, Proton, XWayland and games using their own borderless mode need separate checks.
+
+
+### Console artwork
+
+Run `tests/test-console-icons build/private build/console-icons.png` with Python Pillow and DejaVu Sans Mono. It compiles all five shipped console themes in temporary profiles, checks button dimensions and distinct glyphs in four states, and renders a comparison sheet. Supply `/opt/neonbox` as the first argument to check a system package.

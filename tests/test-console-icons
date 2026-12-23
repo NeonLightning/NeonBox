@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Check the actual compositor images in a disposable profile and optionally write a contact sheet."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image, ImageDraw, ImageFont
+
+root = Path(sys.argv[1] if len(sys.argv) > 1 else "build/private").resolve()
+themes = ["Green Screen", "P1 Phosphor", "VT Mint", "Red Screen", "Blue Screen"]
+roles = "icon menu desk desk_toggled shade shade_toggled lhalf rhalf iconify max max_toggled close".split()
+states = ["-active", "-inactive", "_hover-active", "_hover-inactive"]
+sheet = Image.new("RGB", (764, 730), "#070b0c")
+draw = ImageDraw.Draw(sheet)
+font = ImageFont.truetype("DejaVuSansMono.ttf", 14)
+heading = ImageFont.truetype("DejaVuSansMono-Bold.ttf", 17)
+for row, theme in enumerate(themes):
+    folder = root / "styles" / theme
+    fields = dict(s.split(": ", 1) for s in (folder / "theme.cfg").read_text().splitlines() if ": " in s)
+    resources = [v for k, v in fields.items() if k.endswith(".pixmap")]
+    assert len(set(resources)) == 49 and all((folder / "pixmaps" / f).is_file() for f in resources)
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(HOME=home, PATH=os.environ["PATH"], QT_QPA_PLATFORM="offscreen",
+                   XDG_RUNTIME_DIR=home, XDG_CONFIG_HOME=home + "/config",
+                   XDG_DATA_HOME=home + "/data", GSETTINGS_BACKEND="memory")
+        cfg = Path(home) / "config/neonbox/settings.json"
+        cfg.parent.mkdir(parents=True)
+        cfg.write_text(json.dumps({"style": str(folder)}))
+        subprocess.run([root / "build/neonbox-qt", "generate"], check=True, env=env, cwd=root)
+        images = Path(home) / "data/themes/NeonBox/labwc"
+        y = 14 + 144 * row
+        ink = fields["menu.frame.textColor"]
+        draw.text((20, y), theme, font=heading, fill=ink)
+        arrow = Image.open(images / "nb-menu-submenu.png").convert("RGBA")
+        assert arrow.getbbox()
+        sheet.paste(arrow, (705, y-6), arrow)
+        for i, state in enumerate(states):
+            top = y + 28 + 24*i
+            color = fields["window.title." + ("unfocus" if i % 2 else "focus") + ".color"]
+            draw.rectangle((18, top, 745, top+23), color)
+            draw.text((26, top+3), ["Focused", "Inactive", "Hover", "Inactive hover"][i], font=font, fill=ink)
+            seen = set()
+            for j, role in enumerate(roles):
+                path = images / (role + state + ".png")
+                img = Image.open(path).convert("RGBA")
+                assert img.size == (22,22) and img.getbbox(), path
+                assert img.tobytes() not in seen, path
+                seen.add(img.tobytes())
+                sheet.paste(img, (207 + 46*j, top+1), img)
+        print(theme, "passed")
+if len(sys.argv) > 2:
+    sheet.save(sys.argv[2])
